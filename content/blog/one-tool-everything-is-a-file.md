@@ -170,7 +170,7 @@ Plan 9 already showed how to represent live processes in a filesystem: `/proc/<p
 
 In `ansi`, `/agents/` is `/proc` for sessions. **A session is just a directory**, `/agents/new` is its clone file, and **waiting for an answer is literally `cat`**.
 
-Here is what the raw 9P protocol looks like straight from Bash — no helper wrapper at all — to launch two parallel investigations and collect their answers:
+Here is what the raw 9P protocol looks like straight from Bash to launch two parallel investigations and collect their answers:
 
 ```sh
 # 1. Admit two child sessions by writing one JSON line each to /agents/new.

@@ -1,4 +1,4 @@
-import { getFullSlug, simplifySlug, FullSlug } from "../../util/path"
+import { getFullSlug, simplifySlug, resolveRelative, FullSlug, SimpleSlug } from "../../util/path"
 import { ContentDetails } from "../../plugins/emitters/contentIndex"
 import {
   forceSimulation,
@@ -145,13 +145,46 @@ function computeBBox(pts: NodePos[], padding: number) {
 let currentVB: ViewBox = { x: 0, y: 0, w: 400, h: 400 }
 let targetVB: ViewBox = { x: 0, y: 0, w: 400, h: 400 }
 let tweening = false
+let tweenRaf: number | null = null
+let camRaf: number | null = null
+let edgeRaf: number | null = null
+let pendingRenderRaf: number | null = null
+
+function cancelAnimations() {
+  if (pendingRenderRaf !== null) {
+    cancelAnimationFrame(pendingRenderRaf)
+    pendingRenderRaf = null
+  }
+  if (tweenRaf !== null) {
+    cancelAnimationFrame(tweenRaf)
+    tweenRaf = null
+  }
+  if (camRaf !== null) {
+    cancelAnimationFrame(camRaf)
+    camRaf = null
+  }
+  if (edgeRaf !== null) {
+    cancelAnimationFrame(edgeRaf)
+    edgeRaf = null
+  }
+  tweening = false
+}
 
 function tweenViewBox(svg: SVGSVGElement) {
-  if (tweening) return
+  if (tweenRaf !== null) {
+    cancelAnimationFrame(tweenRaf)
+    tweenRaf = null
+  }
   tweening = true
   const factor = 0.08
+  svg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
 
   function step() {
+    if (!svg.isConnected) {
+      tweenRaf = null
+      tweening = false
+      return
+    }
     currentVB.x += (targetVB.x - currentVB.x) * factor
     currentVB.y += (targetVB.y - currentVB.y) * factor
     currentVB.w += (targetVB.w - currentVB.w) * factor
@@ -166,14 +199,15 @@ function tweenViewBox(svg: SVGSVGElement) {
       Math.abs(targetVB.h - currentVB.h)
 
     if (delta > 0.5) {
-      requestAnimationFrame(step)
+      tweenRaf = requestAnimationFrame(step)
     } else {
       currentVB = { ...targetVB }
       svg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
+      tweenRaf = null
       tweening = false
     }
   }
-  requestAnimationFrame(step)
+  tweenRaf = requestAnimationFrame(step)
 }
 
 // --- State ---
@@ -227,12 +261,23 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
   for (const slug of allSlugs) {
     const pos = positions[slug]
     if (!pos) continue
+    const g = document.createElementNS(ns, "g")
+    g.classList.add("trail-node")
+    g.setAttribute("data-slug", slug)
+    const hit = document.createElementNS(ns, "circle")
+    hit.classList.add("hit-target")
+    hit.setAttribute("cx", String(pos.x))
+    hit.setAttribute("cy", String(pos.y))
+    hit.setAttribute("r", "8")
     const c = document.createElementNS(ns, "circle")
+    c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
     c.setAttribute("r", "2.5")
-    addTitle(c, ns, slug)
-    bgNodes.appendChild(c)
+    addTitle(g, ns, slug)
+    g.appendChild(hit)
+    g.appendChild(c)
+    bgNodes.appendChild(g)
   }
   svg.appendChild(bgNodes)
 }
@@ -281,15 +326,26 @@ function renderTrail(
   for (let i = 0; i < trail.length - 1; i++) {
     const pos = positions[trail[i]]
     if (!pos) continue
+    const g = document.createElementNS(ns, "g")
+    g.classList.add("trail-node")
+    g.setAttribute("data-slug", trail[i])
+    const hit = document.createElementNS(ns, "circle")
+    hit.classList.add("hit-target")
+    hit.setAttribute("cx", String(pos.x))
+    hit.setAttribute("cy", String(pos.y))
+    hit.setAttribute("r", "8")
     const c = document.createElementNS(ns, "circle")
+    c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
     c.setAttribute("r", "3")
     const recency = i / totalSteps
     const opacity = 0.4 + recency * 0.5
     c.style.opacity = String(opacity)
-    addTitle(c, ns, trail[i])
-    visited.appendChild(c)
+    addTitle(g, ns, trail[i])
+    g.appendChild(hit)
+    g.appendChild(c)
+    visited.appendChild(g)
   }
   svg.appendChild(visited)
 
@@ -343,6 +399,10 @@ function animateEdgeAndNode(
   const start = performance.now()
 
   function step(now: number) {
+    if (!svg.isConnected) {
+      edgeRaf = null
+      return
+    }
     const t = Math.min(1, (now - start) / duration)
     // ease-in-out
     const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
@@ -352,8 +412,9 @@ function animateEdgeAndNode(
     line.setAttribute("y2", String(cy))
 
     if (t < 1) {
-      requestAnimationFrame(step)
+      edgeRaf = requestAnimationFrame(step)
     } else {
+      edgeRaf = null
       // Edge done — show the node
       line.classList.remove("trail-edge-growing")
       const cur = document.createElementNS(ns, "g")
@@ -368,25 +429,35 @@ function animateEdgeAndNode(
     }
   }
 
-  requestAnimationFrame(step)
+  edgeRaf = requestAnimationFrame(step)
 }
 
 // --- Render ---
 
-function render(trail: string[], currentSlug: string, isFirstRender: boolean, animate: boolean) {
-  const container = document.querySelector(".trail-map .trail-map-container") as HTMLElement
-  if (!container || !dataLoaded) return
+function render(trail: string[], currentSlug: string, isFirstRender: boolean, animate: boolean): boolean {
+  const container = document.querySelector(".trail-map .trail-map-container") as HTMLElement | null
+  if (!container || !dataLoaded) return false
+
+  cancelAnimations()
 
   const ns = "http://www.w3.org/2000/svg"
 
   let svg = container.querySelector("svg") as SVGSVGElement | null
-  const fresh = !svg
 
   if (!svg) {
     svg = document.createElementNS(ns, "svg")
     svg.setAttribute("width", "100%")
     svg.setAttribute("height", "100%")
     svg.classList.add("trail-map-svg")
+    svg.addEventListener("click", (e) => {
+      const node = (e.target as Element | null)?.closest("[data-slug]")
+      const targetSlug = node?.getAttribute("data-slug") as SimpleSlug | null
+      if (!targetSlug) return
+      const currentFull = getFullSlug(window)
+      if (targetSlug === simplifySlug(currentFull)) return
+      const targ = resolveRelative(currentFull, targetSlug)
+      window.spaNavigate(new URL(targ, window.location.toString()))
+    })
     container.appendChild(svg)
   }
 
@@ -440,17 +511,26 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
     }
 
     const camStart = performance.now()
+    const targetSvg = svg
     function camStep(now: number) {
+      if (!targetSvg.isConnected) {
+        camRaf = null
+        return
+      }
       const t = Math.min(1, (now - camStart) / camDuration)
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
       currentVB.x = startVB.x + (endVB.x - startVB.x) * ease
       currentVB.y = startVB.y + (endVB.y - startVB.y) * ease
       currentVB.w = startVB.w + (endVB.w - startVB.w) * ease
       currentVB.h = startVB.h + (endVB.h - startVB.h) * ease
-      svg!.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
-      if (t < 1) requestAnimationFrame(camStep)
+      targetSvg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
+      if (t < 1) {
+        camRaf = requestAnimationFrame(camStep)
+      } else {
+        camRaf = null
+      }
     }
-    requestAnimationFrame(camStep)
+    camRaf = requestAnimationFrame(camStep)
   } else {
     const allPts = trail.map((s) => positions[s]).filter(Boolean) as NodePos[]
     targetVB = computeTargetVB(allPts)
@@ -461,6 +541,8 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
       tweenViewBox(svg)
     }
   }
+
+  return true
 }
 
 // --- Nav handler ---
@@ -540,6 +622,21 @@ document.addEventListener("nav", async () => {
     }
   }
 
-  render(trail, slug, firstRender, animate)
-  firstRender = false
+  // Defer past Quartz's unawaited async micromorph(document.body, html.body)
+  // so the newly rendered SVG is never removed by a trailing morph microtask.
+  cancelAnimations()
+  pendingRenderRaf = requestAnimationFrame(() => {
+    pendingRenderRaf = null
+    if (render(trail, slug, firstRender, animate)) {
+      firstRender = false
+    }
+  })
+
+  // Empty the container before the next micromorph runs so the morph sees
+  // empty -> empty on .trail-map-container and never queues removeChild(svg).
+  window.addCleanup(() => {
+    cancelAnimations()
+    const container = document.querySelector(".trail-map .trail-map-container")
+    if (container) container.innerHTML = ""
+  })
 })

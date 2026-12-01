@@ -1,9 +1,9 @@
 @use "../../styles/variables.scss" as *;
 
-// Widen left sidebar, remove empty right sidebar
+// Narrow left sidebar, remove empty right sidebar
 #quartz-body {
   @media all and ($desktop) {
-    grid-template-columns: 500px 600px auto !important;
+    grid-template-columns: 250px 600px auto !important;
     grid-template-rows: auto 1fr auto !important;
     grid-template-areas:
       "grid-sidebar-left grid-header ."
@@ -11,7 +11,7 @@
       "grid-sidebar-left grid-footer ." !important;
   }
   @media all and ($tablet) {
-    grid-template-columns: 480px auto !important;
+    grid-template-columns: 240px auto !important;
   }
 
   & > .sidebar.left {
@@ -44,10 +44,23 @@
   opacity: 0.4;
 }
 
-.bg-nodes circle {
+.trail-node {
+  cursor: pointer;
+
+  .hit-target {
+    fill: transparent;
+    stroke: none;
+  }
+}
+
+.bg-nodes circle.dot {
   fill: var(--gray);
   opacity: 0.4;
-  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.bg-nodes .trail-node:hover circle.dot {
+  opacity: 0.95;
 }
 
 .trail-edges line {
@@ -56,12 +69,11 @@
   opacity: 0.9;
 }
 
-.visited-nodes circle {
+.visited-nodes circle.dot {
   fill: #e74c3c;
   stroke: #c0392b;
   stroke-width: 1;
   opacity: 0.9;
-  cursor: pointer;
 }
 
 .current-node circle {
