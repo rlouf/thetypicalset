@@ -1,9 +1,15 @@
 @use "../../styles/variables.scss" as *;
 
-// Narrow left sidebar, remove empty right sidebar
+// Center the reading column on screen; give the remaining left space to the graph
+.page {
+  @media all and not ($mobile) {
+    max-width: 100% !important;
+  }
+}
+
 #quartz-body {
   @media all and ($desktop) {
-    grid-template-columns: 335px 600px auto !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 650px) minmax(0, 1fr) !important;
     grid-template-rows: auto 1fr auto !important;
     grid-template-areas:
       "grid-sidebar-left grid-header ."
@@ -11,7 +17,12 @@
       "grid-sidebar-left grid-footer ." !important;
   }
   @media all and ($tablet) {
-    grid-template-columns: 320px auto !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 600px) minmax(0, 1fr) !important;
+    grid-template-rows: auto 1fr auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-header ."
+      "grid-sidebar-left grid-center ."
+      "grid-sidebar-left grid-footer ." !important;
   }
 
   & > .sidebar.left {
@@ -21,6 +32,12 @@
     position: sticky;
     top: 0;
     align-self: start;
+    min-width: 0;
+    overflow: hidden;
+
+    @media all and ($tablet) {
+      padding: 2rem 1rem;
+    }
   }
 }
 
