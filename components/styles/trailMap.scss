@@ -38,12 +38,13 @@ body {
 .trail-map {
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  margin-top: 3rem;
-  height: 420px;
+  margin-top: 3.5rem;
+  height: 520px;
   border-top: 1px solid var(--lightgray);
+  background: var(--highlight);
 
   @media all and ($mobile) {
-    height: 300px;
+    height: 360px;
   }
 
   .trail-map-container {
@@ -59,7 +60,7 @@ body {
 .bg-edges line {
   stroke: var(--gray);
   stroke-width: 1.5;
-  opacity: 0.4;
+  opacity: 0.65;
 }
 
 .trail-node {
@@ -71,27 +72,53 @@ body {
   }
 }
 
-.bg-nodes circle.dot {
-  fill: var(--gray);
-  opacity: 0.4;
+.node-label {
+  font-family: var(--bodyFont);
+  font-size: 11px;
+  fill: var(--dark);
+  pointer-events: none;
+  opacity: 0;
   transition: opacity 0.15s ease;
+  paint-order: stroke;
+  stroke: var(--light);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.trail-node:hover .node-label,
+.visited-label,
+.current-label {
+  opacity: 1;
+}
+
+.current-label {
+  font-weight: 700;
+  font-size: 12px;
+  fill: #c0392b;
+}
+
+.bg-nodes circle.dot {
+  fill: var(--darkgray);
+  opacity: 0.7;
+  transition: opacity 0.15s ease, fill 0.15s ease;
 }
 
 .bg-nodes .trail-node:hover circle.dot {
-  opacity: 0.95;
+  fill: #e74c3c;
+  opacity: 1;
 }
 
 .trail-edges line {
   stroke: #c0392b;
-  stroke-width: 2;
-  opacity: 0.9;
+  stroke-width: 2.5;
+  opacity: 0.95;
 }
 
 .visited-nodes circle.dot {
   fill: #e74c3c;
   stroke: #c0392b;
-  stroke-width: 1;
-  opacity: 0.9;
+  stroke-width: 1.5;
+  opacity: 0.95;
 }
 
 .current-node circle {
@@ -107,7 +134,7 @@ body {
 
 .trail-edge-growing {
   stroke: #e74c3c;
-  stroke-width: 2.5;
+  stroke-width: 3;
   opacity: 1;
 }
 
@@ -115,11 +142,11 @@ body {
   0%,
   100% {
     opacity: 1;
-    r: 8;
+    r: 10;
   }
   50% {
-    opacity: 0.3;
-    r: 5;
+    opacity: 0.45;
+    r: 6;
   }
 }
 
@@ -136,10 +163,10 @@ body {
   }
   60% {
     opacity: 1;
-    r: 12;
+    r: 14;
   }
   100% {
     opacity: 1;
-    r: 8;
+    r: 10;
   }
 }

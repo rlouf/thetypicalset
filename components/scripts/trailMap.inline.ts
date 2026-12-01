@@ -235,9 +235,6 @@ function addTitle(parent: SVGElement, ns: string, slug: string) {
 }
 
 function renderBackground(svg: SVGSVGElement, ns: string) {
-  const gray =
-    getComputedStyle(document.documentElement).getPropertyValue("--gray").trim() || "#999"
-
   const bgEdges = document.createElementNS(ns, "g")
   bgEdges.classList.add("bg-edges")
   for (const edge of allEdges) {
@@ -249,9 +246,6 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
     line.setAttribute("y1", String(from.y))
     line.setAttribute("x2", String(to.x))
     line.setAttribute("y2", String(to.y))
-    line.setAttribute("stroke", gray)
-    line.setAttribute("stroke-width", "1.5")
-    line.setAttribute("opacity", "0.4")
     bgEdges.appendChild(line)
   }
   svg.appendChild(bgEdges)
@@ -268,15 +262,21 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
     hit.classList.add("hit-target")
     hit.setAttribute("cx", String(pos.x))
     hit.setAttribute("cy", String(pos.y))
-    hit.setAttribute("r", "8")
+    hit.setAttribute("r", "10")
     const c = document.createElementNS(ns, "circle")
     c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "2.5")
+    c.setAttribute("r", "4")
+    const label = document.createElementNS(ns, "text")
+    label.classList.add("node-label")
+    label.setAttribute("x", String(pos.x + 8))
+    label.setAttribute("y", String(pos.y + 3.5))
+    label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
     addTitle(g, ns, slug)
     g.appendChild(hit)
     g.appendChild(c)
+    g.appendChild(label)
     bgNodes.appendChild(g)
   }
   svg.appendChild(bgNodes)
@@ -333,18 +333,24 @@ function renderTrail(
     hit.classList.add("hit-target")
     hit.setAttribute("cx", String(pos.x))
     hit.setAttribute("cy", String(pos.y))
-    hit.setAttribute("r", "8")
+    hit.setAttribute("r", "10")
     const c = document.createElementNS(ns, "circle")
     c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "3")
+    c.setAttribute("r", "5")
     const recency = i / totalSteps
-    const opacity = 0.4 + recency * 0.5
+    const opacity = 0.55 + recency * 0.45
     c.style.opacity = String(opacity)
+    const label = document.createElementNS(ns, "text")
+    label.classList.add("node-label", "visited-label")
+    label.setAttribute("x", String(pos.x + 9))
+    label.setAttribute("y", String(pos.y + 3.5))
+    label.textContent = titles[trail[i]] ?? trail[i].replace(/[-_]/g, " ")
     addTitle(g, ns, trail[i])
     g.appendChild(hit)
     g.appendChild(c)
+    g.appendChild(label)
     visited.appendChild(g)
   }
   svg.appendChild(visited)
@@ -366,9 +372,15 @@ function renderTrail(
     const c = document.createElementNS(ns, "circle")
     c.setAttribute("cx", String(curPos.x))
     c.setAttribute("cy", String(curPos.y))
-    c.setAttribute("r", "5")
-    addTitle(c, ns, currentSlug)
+    c.setAttribute("r", "7")
+    const label = document.createElementNS(ns, "text")
+    label.classList.add("node-label", "current-label")
+    label.setAttribute("x", String(curPos.x + 12))
+    label.setAttribute("y", String(curPos.y + 4))
+    label.textContent = titles[currentSlug] ?? currentSlug.replace(/[-_]/g, " ")
+    addTitle(cur, ns, currentSlug)
     cur.appendChild(c)
+    cur.appendChild(label)
     svg.appendChild(cur)
   }
 }
@@ -422,9 +434,15 @@ function animateEdgeAndNode(
       const c = document.createElementNS(ns, "circle")
       c.setAttribute("cx", String(to.x))
       c.setAttribute("cy", String(to.y))
-      c.setAttribute("r", "5")
-      addTitle(c, ns, slug)
+      c.setAttribute("r", "7")
+      const label = document.createElementNS(ns, "text")
+      label.classList.add("node-label", "current-label")
+      label.setAttribute("x", String(to.x + 12))
+      label.setAttribute("y", String(to.y + 4))
+      label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
+      addTitle(cur, ns, slug)
       cur.appendChild(c)
+      cur.appendChild(label)
       svg.appendChild(cur)
     }
   }
@@ -468,16 +486,20 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
 
   renderTrail(svg, ns, trail, currentSlug, shouldAnimate)
 
-  // Camera
+  // Camera — match the wide full-width container aspect ratio so the graph fills horizontally
   const gw = graphBBox.maxX - graphBBox.minX
   const gh = graphBBox.maxY - graphBBox.minY
+  const aspect =
+    container.clientWidth > 0 && container.clientHeight > 0
+      ? container.clientWidth / container.clientHeight
+      : 2.5
 
   function computeTargetVB(pts: NodePos[]): ViewBox {
-    const bbox = computeBBox(pts, 80)
-    let w = Math.max(200, bbox.maxX - bbox.minX, gw * 0.45)
-    let h = Math.max(200, bbox.maxY - bbox.minY, gh * 0.45)
-    w = Math.min(w, gw)
+    const bbox = computeBBox(pts, 90)
+    let h = Math.max(260, bbox.maxY - bbox.minY, gh * 0.65)
     h = Math.min(h, gh)
+    let w = Math.max(bbox.maxX - bbox.minX, h * aspect, gw * 0.75)
+    w = Math.min(w, gw)
     const cx = (bbox.minX + bbox.maxX) / 2
     const cy = (bbox.minY + bbox.maxY) / 2
     let vx = cx - w / 2
