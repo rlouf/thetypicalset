@@ -1,6 +1,10 @@
 @use "../../styles/variables.scss" as *;
 
-// Center the reading column on screen; give the remaining left space to the graph
+// Center the reading column on screen; show the graph full-width at the bottom
+body {
+  overflow-x: clip;
+}
+
 .page {
   @media all and not ($mobile) {
     max-width: 100% !important;
@@ -9,41 +13,38 @@
 
 #quartz-body {
   @media all and ($desktop) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 650px) minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 680px) minmax(0, 1fr) !important;
     grid-template-rows: auto 1fr auto !important;
     grid-template-areas:
-      "grid-sidebar-left grid-header ."
-      "grid-sidebar-left grid-center ."
-      "grid-sidebar-left grid-footer ." !important;
+      ". grid-header ."
+      ". grid-center ."
+      ". grid-footer ." !important;
   }
   @media all and ($tablet) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 600px) minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr) !important;
     grid-template-rows: auto 1fr auto !important;
     grid-template-areas:
-      "grid-sidebar-left grid-header ."
-      "grid-sidebar-left grid-center ."
-      "grid-sidebar-left grid-footer ." !important;
+      ". grid-header ."
+      ". grid-center ."
+      ". grid-footer ." !important;
   }
 
-  & > .sidebar.left {
-    grid-row: 1 / -1;
-    height: 100vh;
-    max-height: 100vh;
-    position: sticky;
-    top: 0;
-    align-self: start;
-    min-width: 0;
-    overflow: hidden;
-
-    @media all and ($tablet) {
-      padding: 2rem 1rem;
-    }
+  & > .sidebar.left,
+  & > .sidebar.right {
+    display: none;
   }
 }
 
 .trail-map {
-  flex: 1;
-  min-height: 0;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: 3rem;
+  height: 420px;
+  border-top: 1px solid var(--lightgray);
+
+  @media all and ($mobile) {
+    height: 300px;
+  }
 
   .trail-map-container {
     width: 100%;

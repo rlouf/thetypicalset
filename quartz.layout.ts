@@ -6,6 +6,7 @@ export const sharedPageComponents: SharedLayout = {
   header: [],
   afterBody: [
     Component.Backlinks(),
+    Component.TrailMap(),
   ],
   footer: Component.Footer({ links: {} }),
 }
@@ -16,7 +17,7 @@ export const defaultContentPageLayout: PageLayout = {
     Component.ContentMeta(),
     Component.TagList(),
   ],
-  left: [Component.TrailMap()],
+  left: [],
   right: [],
 }
 
