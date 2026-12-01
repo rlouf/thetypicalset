@@ -291,3 +291,7 @@ Looking back at the whole stack side-by-side, almost every "feature" of `ansi` t
 No one will be surprised that you can do plenty with `bash`. Other harnesses have taken that path. But I was surprised by what happened to the harness itself: once you treat an agent as a native citizen of Plan 9 and use a virtual filesystem as the single boundary, tool discovery, MCP output filtering, subagent orchestration, secret isolation, remote mounting, and frontend IPC all collapse into one small abstraction.
 
 Part 2 will be a tad lighter. We will look at what happens to the human interface once safety lives at that zero-network VM boundary.
+
+---
+
+*I am Rémi Louf, CEO of [dottxt](https://dottxt.ai). Follow [@remilouf](https://x.com/remilouf) / [@dottxtai](https://x.com/dottxtai) for our work on reliable agent systems.*
