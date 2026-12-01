@@ -9,35 +9,57 @@ body {
   @media all and not ($mobile) {
     max-width: 100% !important;
   }
-}
 
-#quartz-body {
-  @media all and ($desktop) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 680px) minmax(0, 1fr) !important;
-    grid-template-rows: auto 1fr auto !important;
-    grid-template-areas:
-      ". grid-header ."
-      ". grid-center ."
-      ". grid-footer ." !important;
-  }
-  @media all and ($tablet) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr) !important;
-    grid-template-rows: auto 1fr auto !important;
-    grid-template-areas:
-      ". grid-header ."
-      ". grid-center ."
-      ". grid-footer ." !important;
-  }
+  & > #quartz-body {
+    @media all and ($desktop) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 680px) minmax(0, 1fr) !important;
+      grid-template-rows: auto 1fr auto !important;
+      grid-template-areas:
+        "grid-sidebar-left grid-header grid-sidebar-right"
+        "grid-sidebar-left grid-center grid-sidebar-right"
+        "grid-sidebar-left grid-footer grid-sidebar-right" !important;
 
-  & > .sidebar.left,
-  & > .sidebar.right {
-    display: none;
+      & > .center {
+        grid-column: 2 !important;
+        grid-row: 1 / 3;
+      }
+
+      & > footer {
+        grid-column: 2 !important;
+        grid-row: 3;
+      }
+    }
+    @media all and ($tablet) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr) !important;
+      grid-template-rows: auto 1fr auto !important;
+      grid-template-areas:
+        "grid-sidebar-left grid-header grid-sidebar-right"
+        "grid-sidebar-left grid-center grid-sidebar-right"
+        "grid-sidebar-left grid-footer grid-sidebar-right" !important;
+
+      & > .center {
+        grid-column: 2 !important;
+        grid-row: 1 / 3;
+      }
+
+      & > footer {
+        grid-column: 2 !important;
+        grid-row: 3;
+      }
+    }
+
+    & > .sidebar.left,
+    & > .sidebar.right {
+      display: none !important;
+    }
   }
 }
 
 .trail-map {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
   width: 100vw;
-  margin-left: calc(50% - 50vw);
   margin-top: 3.5rem;
   height: 520px;
   border-top: 1px solid var(--lightgray);

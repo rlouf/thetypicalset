@@ -5,11 +5,13 @@ import {
   forceManyBody,
   forceCenter,
   forceLink,
+  forceX,
+  forceY,
   SimulationNodeDatum,
 } from "d3"
 
 const TRAIL_KEY = "garden-trail"
-const LAYOUT_KEY = "garden-layout"
+const LAYOUT_KEY = "garden-layout-v2"
 
 interface NodePos {
   x: number
@@ -85,21 +87,23 @@ function computeLayout(slugs: string[], edges: GraphLink[]): Record<string, Node
 
   const nodes: GraphNode[] = sorted.map((slug) => ({
     id: slug,
-    x: (rng() - 0.5) * 500,
-    y: (rng() - 0.5) * 500,
+    x: (rng() - 0.5) * 1100,
+    y: (rng() - 0.5) * 380,
   }))
 
   const nodeSet = new Set(sorted)
   const validEdges = edges.filter((e) => nodeSet.has(e.source) && nodeSet.has(e.target))
 
   const sim = forceSimulation(nodes)
-    .force("charge", forceManyBody().strength(-30))
+    .force("charge", forceManyBody().strength(-42))
     .force(
       "link",
       forceLink<GraphNode, any>(validEdges)
         .id((d: GraphNode) => d.id)
-        .distance(40),
+        .distance(44),
     )
+    .force("x", forceX(0).strength(0.03))
+    .force("y", forceY(0).strength(0.16))
     .force("center", forceCenter(0, 0))
     .alphaDecay(0.05)
     .stop()
@@ -495,11 +499,14 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
       : 2.5
 
   function computeTargetVB(pts: NodePos[]): ViewBox {
-    const bbox = computeBBox(pts, 90)
-    let h = Math.max(260, bbox.maxY - bbox.minY, gh * 0.65)
+    const bbox = computeBBox(pts, 70)
+    let h = Math.max(240, bbox.maxY - bbox.minY, gh * 0.72)
     h = Math.min(h, gh)
-    let w = Math.max(bbox.maxX - bbox.minX, h * aspect, gw * 0.75)
-    w = Math.min(w, gw)
+    let w = Math.max(bbox.maxX - bbox.minX, h * aspect)
+    if (w > gw) {
+      w = gw
+      h = Math.min(gh, w / aspect)
+    }
     const cx = (bbox.minX + bbox.maxX) / 2
     const cy = (bbox.minY + bbox.maxY) / 2
     let vx = cx - w / 2
