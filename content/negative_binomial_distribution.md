@@ -42,7 +42,7 @@ Most problems people have with negative binomial models come from ignoring this 
 
 # As a Poisson-Gamma compound distribution
 
-The negative binomial distribution can also be seen as a Poisson distribution where the rate parameter follows a Gamma distribution (conjugate distribution):
+The negative binomial distribution is a [[mixtures_of_poisson|mixture of Poisson distributions]]: a [[poisson_distribution|Poisson]] distribution whose rate parameter follows a [[gamma_distribution|Gamma distribution]] ([[conjugate_distributions|conjugate]]):
 
 $$
 \begin{aligned}

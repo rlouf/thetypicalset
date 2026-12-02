@@ -18,7 +18,10 @@ where the $w_j$ are indivicator variables such that $w_j=x_j=0$ with probability
 
 We can use the method described in (neelon) to sample the ZINB model with a logistic mode:
 
-1.  Use the Gibbs sampler in (polson2013) to sample the parameter of the logistic regression model;
-2.  Use the Gibbs sampler in to sample the parameter of the negative binomial;
-3.  Update $r$ using a MCMC step;
+1.  Use [[polya_gamma_augmentation|Polya-Gamma]] [[gibbs_sampling|Gibbs sampling]] (Polson et al. 2013) to sample the parameters of the logistic regression model;
+2.  Use the same Polya-Gamma Gibbs sampler to sample the parameters of the negative binomial;
+3.  Update $r$ using an MCMC step;
 4.  Update the $w_j$ from their discrete full conditional distributions.
+
+([[negative_binomial_distribution|The Negative Binomial distribution]] · [[polya_gamma_augmentation|Polya-Gamma augmentation]] · [[gibbs_sampling|Gibbs sampling]] · [[mixtures_of_poisson|Mixtures of Poisson]])
+
