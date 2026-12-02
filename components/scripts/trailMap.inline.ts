@@ -92,7 +92,9 @@ function computeLayout(slugs: string[], edges: GraphLink[]): Record<string, Node
   }))
 
   const nodeSet = new Set(sorted)
-  const validEdges = edges.filter((e) => nodeSet.has(e.source) && nodeSet.has(e.target))
+  const validEdges = edges
+    .filter((e) => nodeSet.has(e.source) && nodeSet.has(e.target))
+    .map((e) => ({ source: e.source, target: e.target }))
 
   const sim = forceSimulation(nodes)
     .force("charge", forceManyBody().strength(-42))
@@ -271,10 +273,10 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
     c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "4")
+    c.setAttribute("r", "3")
     const label = document.createElementNS(ns, "text")
     label.classList.add("node-label")
-    label.setAttribute("x", String(pos.x + 8))
+    label.setAttribute("x", String(pos.x + 7))
     label.setAttribute("y", String(pos.y + 3.5))
     label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
     addTitle(g, ns, slug)
@@ -342,7 +344,7 @@ function renderTrail(
     c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "5")
+    c.setAttribute("r", "4.5")
     const recency = i / totalSteps
     const opacity = 0.55 + recency * 0.45
     c.style.opacity = String(opacity)
@@ -490,30 +492,25 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
 
   renderTrail(svg, ns, trail, currentSlug, shouldAnimate)
 
-  // Camera — match the wide full-width container aspect ratio so the graph fills horizontally
+  // Camera — frame the entire garden cleanly inside the wide full-width band
   const gw = graphBBox.maxX - graphBBox.minX
   const gh = graphBBox.maxY - graphBBox.minY
   const aspect =
     container.clientWidth > 0 && container.clientHeight > 0
       ? container.clientWidth / container.clientHeight
-      : 2.5
+      : 2.6
 
-  function computeTargetVB(pts: NodePos[]): ViewBox {
-    const bbox = computeBBox(pts, 70)
-    let h = Math.max(240, bbox.maxY - bbox.minY, gh * 0.72)
-    h = Math.min(h, gh)
-    let w = Math.max(bbox.maxX - bbox.minX, h * aspect)
-    if (w > gw) {
-      w = gw
-      h = Math.min(gh, w / aspect)
+  function computeTargetVB(_pts: NodePos[]): ViewBox {
+    let w = gw
+    let h = gh
+    if (w / h < aspect) {
+      w = h * aspect
+    } else {
+      h = w / aspect
     }
-    const cx = (bbox.minX + bbox.maxX) / 2
-    const cy = (bbox.minY + bbox.maxY) / 2
-    let vx = cx - w / 2
-    let vy = cy - h / 2
-    vx = Math.max(graphBBox.minX, Math.min(vx, graphBBox.maxX - w))
-    vy = Math.max(graphBBox.minY, Math.min(vy, graphBBox.maxY - h))
-    return { x: vx, y: vy, w, h }
+    const cx = (graphBBox.minX + graphBBox.maxX) / 2
+    const cy = (graphBBox.minY + graphBBox.maxY) / 2
+    return { x: cx - w / 2, y: cy - h / 2, w, h }
   }
 
   if (shouldAnimate && trail.length >= 2) {
@@ -642,7 +639,7 @@ document.addEventListener("nav", async () => {
 
       graphBBox = computeBBox(
         allSlugs.map((s) => positions[s]).filter(Boolean) as NodePos[],
-        20,
+        40,
       )
 
       dataLoaded = true
