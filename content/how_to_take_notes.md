@@ -10,7 +10,7 @@ I used to have unfinished blog posts everywhere because these small bits of info
 
 ![[img/how-to-take-notes.jpeg]]
 
-It is important to think about *what qualifies as a note and what is part of a bigger project*. There is stuff I know about, stuff I want to learn about, and there are larger projects that are more research-y, like the [[blog/notes-bac-ii|Les notes du bac II]] or even part of the [[chess_openings|Chess openings]] stuff. I can do everything in org-roam thanks to org-babel but is it really a good thing? I am not sure yet.
+It is important to think about *what qualifies as a note and what is part of a bigger project*. There is stuff I know about, stuff I want to learn about, and there are larger projects that are more research-y, like the [[blog/notes-bac-ii|Les notes du bac II]] or chess openings. I can do everything in org-roam thanks to org-babel but is it really a good thing? I am not sure yet.
 
 And then you just have to [[publish_your_notes_instantly|publish them often]].
 

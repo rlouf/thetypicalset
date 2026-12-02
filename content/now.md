@@ -14,7 +14,7 @@ This is one of the best decisions I made in my life. Kids are much happier, my d
 
 # Gardening
 
-With the new house in need of serious landscaping, I am rekindling my passion for [[la_maison|gardening]]! I am particularly interested in so-called *naturalistic gardening* which is all about making visitors feel as if your garden was wild (which is obviously not the case, most natural spaces are way too chaotic). The idea is to have a garden that does not require watering at all, and if it does, to water using water that was collected during rainfalls.
+With the new house in need of serious landscaping, I am rekindling my passion for gardening! I am particularly interested in so-called *naturalistic gardening* which is all about making visitors feel as if your garden was wild (which is obviously not the case, most natural spaces are way too chaotic). The idea is to have a garden that does not require watering at all, and if it does, to water using water that was collected during rainfalls.
 
 # Injury
 
