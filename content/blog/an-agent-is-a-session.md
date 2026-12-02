@@ -6,7 +6,7 @@ tags:
 ---
 
 *The Advent of Harnesses — **Part 5 of 7** (Dec 15)*
-*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Co-Driving a Shell](./stop-staring-at-diffs) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. **An Agent Is a Session** · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
+*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Verbosity Is About Trust](./verbosity-is-about-trust) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. **An Agent Is a Session** · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
 
 ---
 
@@ -39,7 +39,7 @@ That is the premise at the top of `ansi`'s README: **an agent is a session.** On
 | Capability | Interactive CLI (Claude Code / Pi) | Workflow Orchestrator (LangGraph / Temporal) | Durable Session (`ansi`) |
 |---|---|---|---|
 | **Interactive terminal steering** | Great | Painful or nonexistent | Native (`ansi`, `ansi attach`, `ansi send`) |
-| **Live shell takeover** | Local host only | Impossible — sealed behind worker nodes | [`ansi attach --shell`](./stop-staring-at-diffs) on *any* background or webhook session |
+| **Live shell takeover** | Local host only | Impossible — sealed behind worker nodes | [`ansi attach --shell`](./verbosity-is-about-trust) on *any* background or webhook session |
 | **Webhooks, cron & routing** | Bolt-on shell scripts | First-class | First-class (`adapter-v0` + declaration-order router) |
 | **Long waits (hours / restarts)** | Blocks a process (`sleep`) | Durable timers across split graph nodes | Single-line `/events/wait` suspends slot + locks, resumes same session |
 | **Control flow** | Dynamic (model decides) | Pre-wired rigid DAG | Dynamic (model decides) inside durable actor boundaries |
@@ -74,7 +74,7 @@ Three scheduling details make that unification actually feel right in daily use:
 
 * **Lane isolation:** Human prompts have reserved execution slots served strictly ahead of scheduled and webhook work. Running `ansi serve` for a fleet of background agents never makes your interactive `ansi 'Explain this diff'` wait behind a batch job.
 * **Waiting parents yield:** When a parent agent spawns children and blocks on `cat /agents/<child>/turns/1/answer`, it releases its execution slot so delegation trees cannot deadlock a bounded worker pool.
-* **`erl -remsh` for webhook agents:** Because a background agent is just a session in the journal, you can inspect it (`ansi sessions show`), steer it (`ansi send`), or step straight into its live VM Bash with [`ansi attach --shell`](./stop-staring-at-diffs) — try attaching a live terminal to a running Temporal worker node, fixing a snag in ten seconds, and handing it back with `Ctrl-]`.
+* **`erl -remsh` for webhook agents:** Because a background agent is just a session in the journal, you can inspect it (`ansi sessions show`), steer it (`ansi send`), or step straight into its live VM Bash with [`ansi attach --shell`](./verbosity-is-about-trust) — try attaching a live terminal to a running Temporal worker node, fixing a snag in ten seconds, and handing it back with `Ctrl-]`.
 
 And defining an event-driven agent doesn't take a Python graph class — it's a 25-line Markdown file under `agents/` with strict YAML frontmatter (compiled deterministically by `crates/manifest`):
 
