@@ -18,7 +18,7 @@ Every week in 2026, someone ships a new framework to solve a "new" agent problem
 | Era & Classic Idea | Modern Agent Pain | Where We Test It |
 |---|---|---|
 | **1961 · Virtual Memory** *(Atlas / Multics — page tables, `mlock`, demand paging)* | Compaction amnesia & context anxiety | [**Part 4: Context as Virtual Memory**](./context-as-virtual-memory) *(Dec 10)* |
-| **1970s · Unix Rule of Silence, `gdb -p` & `telnet` `Ctrl-]`** | Fullscreen diff TUIs & `[Allow / Deny]` fatigue | [**Part 2: Stop Staring at Diffs**](./stop-staring-at-diffs) *(Dec 4)* |
+| **1970s · Unix Rule of Silence, `gdb -p` & `telnet` `Ctrl-]`** | Fullscreen diff TUIs & `[Allow / Deny]` fatigue | [**Part 2: Verbosity Is About Trust**](./verbosity-is-about-trust) *(Dec 4)* |
 | **1986 · Erlang/OTP Actors & Transactional Outbox** | Interactive CLIs split from rigid workflow DAGs | [**Part 5: An Agent Is a Session**](./an-agent-is-a-session) *(Dec 15)* |
 | **1992 · Plan 9** *(`9P2000.L`, `factotum`, `import`)* | 40 MCP tool schemas, secret sprawl & duplicate IPC | [**Part 1: One Tool, Everything Is a File**](./one-tool-everything-is-a-file) *(Dec 1)* |
 | **2005 · Git, Nix & Bazel** *(Merkle DAGs & hermetic builds)* | Mutable `messages = []`, silent KV-cache busts & log drift | [**Part 3: Git, Nix, and Bazel for Prompts**](./git-nix-bazel-for-prompts) *(Dec 8)* |
