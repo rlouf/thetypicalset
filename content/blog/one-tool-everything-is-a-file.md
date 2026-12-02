@@ -7,9 +7,9 @@ tags:
 
 *The Advent of Harnesses — **Part 1 of 7** (Dec 1)*
 
-Every operating system was shaped by its user. Unix was built for programmers on teletypes, so it gave them text streams, pipes, and tiny composable tools. macOS and Windows were built for humans with mice, so they gave us windows, menus, and click-through dialogs.
+[[every-os-is-shaped-by-its-user|Every operating system was shaped by its user]]. Unix was built for programmers on teletypes, so it gave them text streams, pipes, and tiny composable tools. macOS and Windows were built for humans with mice, so they gave us windows, menus, and click-through dialogs.
 
-Now we have a new kind of user. An LLM lives natively in text, has finite working RAM, never touches a mouse, and chokes on UI chrome and schema bloat. Building an OS where the LLM is the user means re-bending the core operating-system primitives around those constraints. That is the thread running through **The Advent of Harnesses**, a seven-part engineering notebook drawn from building [`ansi`](https://github.com/rlouf/ansi) in Rust. Today we're starting with tools!
+Now we have a new kind of user. An LLM lives natively in text, has [[prompt-context-is-conditioning-set|finite working RAM]], never touches a mouse, and chokes on UI chrome and schema bloat. Building an OS where the LLM is the user means re-bending the core operating-system primitives around those constraints. That is the thread running through **The Advent of Harnesses**, a seven-part engineering notebook drawn from building [`ansi`](https://github.com/rlouf/ansi) in Rust. Today we're starting with tools!
 
 ---
 
@@ -19,7 +19,7 @@ On one side, **batteries-included harnesses** (like Claude Code and OpenCode) ex
 
 On the other side, **minimalist harnesses** (like [Pi](https://pi.dev)) push back aggressively: shrink the system prompt under a thousand tokens and give the model a few primitives.
 
-The growing number of tools, however, is only a symptom of a broader fragmentation: without a unified interface for how an agent interacts with the world around it, every new capability (external services, subagents, permissions, frontends) invents its own tool or protocol. Operating systems researchers ran into the same problem thirty-five years ago.
+The growing number of tools, however, is only [[tool-sprawl-is-protocol-fragmentation|a symptom of a broader fragmentation]]: without a unified interface for how an agent interacts with the world around it, every new capability (external services, subagents, permissions, frontends) invents its own tool or protocol (much like [[agent-frameworks-rational-response|agent frameworks are rational responses to a blocking interface]]). Operating systems researchers ran into the same problem thirty-five years ago.
 
 ---
 
@@ -148,7 +148,7 @@ call -o /tmp/issues.json /tools/linear/list_issues \
 jq -r '.[] | select(.priority <= 2) | "\(.id)\t\(.title)"' /tmp/issues.json
 ```
 
-Look at what happened to the context window: **250 JSON objects (~180 KB) stayed on disk in `/tmp/issues.json`**, and only the 5 matching lines (~400 bytes) ever entered the model's history.
+Look at what happened to the context window: **250 JSON objects (~180 KB) stayed on disk in `/tmp/issues.json`**, and only the 5 matching lines (~400 bytes) ever entered [[prompt-context-is-conditioning-set|the model's history]].
 
 ![[blog/img/advent-01c-mcp-token-diet.mp4]]
 
@@ -229,7 +229,7 @@ So we deleted `ipc-v0`. Now there is only one door:
 * `ansi status` and `ansi stop` attach at the trusted root, read `status`, and write `{"op":"shutdown"}` to `ctl`.
 * Even a human's local shell holding a plugin lease attaches to the private socket using the lease token as its actor name and runs the exact same `call` script against `/tools/...`.
 
-There is no pub/sub subscription handshake to race, no missed-event gap between snapshot and stream (reading `events` at cursor `N` streams everything after `N` and parks at EOF), and any client in any language that can pack little-endian integers can drive the runtime.
+There is no pub/sub subscription handshake to race, no missed-event gap between snapshot and stream (reading `events` at cursor `N` streams everything after `N` and parks at EOF — [[stream-as-transaction-log|the stream is the transaction log]]), and any client in any language that can pack little-endian integers can drive the runtime.
 
 ![[blog/img/advent-01d-one-door-9p.mp4]]
 
@@ -239,7 +239,7 @@ There is no pub/sub subscription handshake to race, no missed-event gap between 
 
 Handing an LLM `bash` on your laptop is normally a security nightmare, which is why most harnesses trap you between clicking `[Allow / Deny]` forty times a session or giving up with `--dangerously-skip-permissions`.
 
-Plan 9's second bet, **per-process private namespaces** paired with **`factotum`-style secret isolation**, turns security from an interactive dialog into a structural property of the filesystem.
+Plan 9's second bet, **per-process private namespaces** paired with **`factotum`-style secret isolation**, turns security from [[safety-lives-in-the-namespace|an interactive dialog into a structural property of the filesystem]].
 
 In Plan 9, `factotum` held your passwords and keys in a separate process so applications never saw raw secrets in memory. In `ansi`, the host plays that role: the VM has no network interface and no host credentials, so the 9P socket over `vsock` is the *only* bridge out of the sandbox. OAuth tokens and API keys never enter the guest; the agent only ever sees the specific `/tools/` endpoints its policy grants.
 
