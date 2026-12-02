@@ -240,6 +240,25 @@ function addTitle(parent: SVGElement, ns: string, slug: string) {
   parent.appendChild(t)
 }
 
+function createLabel(
+  ns: string,
+  pos: NodePos,
+  slug: string,
+  offset: number,
+  yOffset: number,
+  extraClasses: string[] = [],
+) {
+  const midX = (graphBBox.minX + graphBBox.maxX) / 2
+  const onRight = pos.x > midX
+  const label = document.createElementNS(ns, "text")
+  label.classList.add("node-label", ...extraClasses)
+  label.setAttribute("x", String(onRight ? pos.x - offset : pos.x + offset))
+  label.setAttribute("y", String(pos.y + yOffset))
+  label.setAttribute("text-anchor", onRight ? "end" : "start")
+  label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
+  return label
+}
+
 function renderBackground(svg: SVGSVGElement, ns: string) {
   const bgEdges = document.createElementNS(ns, "g")
   bgEdges.classList.add("bg-edges")
@@ -274,11 +293,7 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
     c.setAttribute("r", "3")
-    const label = document.createElementNS(ns, "text")
-    label.classList.add("node-label")
-    label.setAttribute("x", String(pos.x + 7))
-    label.setAttribute("y", String(pos.y + 3.5))
-    label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
+    const label = createLabel(ns, pos, slug, 7, 3.5)
     addTitle(g, ns, slug)
     g.appendChild(hit)
     g.appendChild(c)
@@ -348,11 +363,7 @@ function renderTrail(
     const recency = i / totalSteps
     const opacity = 0.55 + recency * 0.45
     c.style.opacity = String(opacity)
-    const label = document.createElementNS(ns, "text")
-    label.classList.add("node-label", "visited-label")
-    label.setAttribute("x", String(pos.x + 9))
-    label.setAttribute("y", String(pos.y + 3.5))
-    label.textContent = titles[trail[i]] ?? trail[i].replace(/[-_]/g, " ")
+    const label = createLabel(ns, pos, trail[i], 9, 3.5, ["visited-label"])
     addTitle(g, ns, trail[i])
     g.appendChild(hit)
     g.appendChild(c)
@@ -379,11 +390,7 @@ function renderTrail(
     c.setAttribute("cx", String(curPos.x))
     c.setAttribute("cy", String(curPos.y))
     c.setAttribute("r", "7")
-    const label = document.createElementNS(ns, "text")
-    label.classList.add("node-label", "current-label")
-    label.setAttribute("x", String(curPos.x + 12))
-    label.setAttribute("y", String(curPos.y + 4))
-    label.textContent = titles[currentSlug] ?? currentSlug.replace(/[-_]/g, " ")
+    const label = createLabel(ns, curPos, currentSlug, 12, 4, ["current-label"])
     addTitle(cur, ns, currentSlug)
     cur.appendChild(c)
     cur.appendChild(label)
@@ -441,11 +448,7 @@ function animateEdgeAndNode(
       c.setAttribute("cx", String(to.x))
       c.setAttribute("cy", String(to.y))
       c.setAttribute("r", "7")
-      const label = document.createElementNS(ns, "text")
-      label.classList.add("node-label", "current-label")
-      label.setAttribute("x", String(to.x + 12))
-      label.setAttribute("y", String(to.y + 4))
-      label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
+      const label = createLabel(ns, to, slug, 12, 4, ["current-label"])
       addTitle(cur, ns, slug)
       cur.appendChild(c)
       cur.appendChild(label)
@@ -639,7 +642,7 @@ document.addEventListener("nav", async () => {
 
       graphBBox = computeBBox(
         allSlugs.map((s) => positions[s]).filter(Boolean) as NodePos[],
-        40,
+        75,
       )
 
       dataLoaded = true
