@@ -6,7 +6,7 @@ tags:
 ---
 
 *The Advent of Harnesses — **Part 6 of 7** (Dec 17)*
-*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Co-Driving a Shell](./stop-staring-at-diffs) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. **Self-Evolving Agents** · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
+*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Verbosity Is About Trust](./verbosity-is-about-trust) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. **Self-Evolving Agents** · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
 
 ---
 
@@ -240,7 +240,7 @@ We didn't have to build a separate "self-evolution framework." Every mechanism i
 Stepping back across all six posts of *The Advent of Harnesses*, `ansi` wasn't trying to invent a brand-new AI paradigm. It was a systems experiment in the opposite direction:
 
 1. **Interface ([Part 1](./one-tool-everything-is-a-file)):** Give the model one tool (`bash`) and put the harness behind Plan 9 (`9P2000.L`).
-2. **Human-in-the-Loop ([Part 2](./stop-staring-at-diffs)):** Kill the scrolling diff TUI, compress the CLI, and replace modal approval fatigue with zero-network microVMs and live PTY handoff (`ansi attach --shell`).
+2. **Human-in-the-Loop ([Part 2](./verbosity-is-about-trust)):** Kill the scrolling diff TUI, compress the CLI, and replace modal approval fatigue with zero-network microVMs and live PTY handoff (`ansi attach --shell`).
 3. **Data Model ([Part 3](./git-nix-bazel-for-prompts)):** Borrow Git, Nix, and Bazel — treat prompts, traces, and derivations as a content-addressed BLAKE3 build graph compiled by a pure function.
 4. **Working Memory ([Part 4](./context-as-virtual-memory)):** Expose that Merkle graph at `/context/ctl` so the agent itself can inspect, pin, compact, and page back its own virtual memory.
 5. **Concurrency & Events ([Part 5](./an-agent-is-a-session)):** Borrow Erlang/OTP and transactional outboxes — unify interactive terminals and event-driven daemons into one durable session runtime without a DAG.
