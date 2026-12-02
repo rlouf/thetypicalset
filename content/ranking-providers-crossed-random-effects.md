@@ -24,18 +24,43 @@ $$
 \eta_e = \mu + a_{j(e)} + b_{p(e)} + c_{(p,j)(e)} + u_e
 $$
 
-A few providers sit far in the tail (excess kurtosis around $7$ under a Normal fit). Using a Normal prior lets those extremes inflate $\tau_{\text{provider}}$ and pull the mean off-centre, so we give the model and provider effects heavy-tailed [[student_t_distribution|Student-t]] priors while keeping pair and endpoint effects Normal (fitting a $t$ on pair effects pushes $\nu$ straight to the top of the grid):
+## Priors
+
+### Global intercept
+
+We put a flat prior on $\mu$. With hundreds of endpoints and thousands of calls per day, the overall log-odds baseline is tightly pinned by the data.
+
+### Model and provider effects
 
 $$
-\begin{aligned}
-a_j &\sim t_{\nu_a}(0, \tau_{\text{model}}^2) & b_p &\sim t_{\nu_b}(0, \tau_{\text{provider}}^2) \\
-c_{pj} &\sim \operatorname{Normal}(0, \tau_{\text{pair}}^2) & u_e &\sim \operatorname{Normal}(0, \tau_{\text{endpoint}}^2)
-\end{aligned}
+a_j \sim t_{\nu_a}(0, \tau_{\text{model}}^2), \qquad b_p \sim t_{\nu_b}(0, \tau_{\text{provider}}^2)
 $$
 
-The pair effect $c_{pj}$ absorbs deployment-specific bugs (a broken parser or chat template on one model) so they do not drag down $b_p$, and $u_e$ separates serving tiers and quantizations within the same pair.
+A few providers sit far in the tail (excess kurtosis around $7$ under a Normal fit). Using a Normal prior lets those extremes inflate $\tau_{\text{provider}}$ and pull the mean off-centre, so $a_j$ and $b_p$ get heavy-tailed [[student_t_distribution|Student-t]] priors.
 
-For the scale parameters we use a [[half_cauchy_distribution|Half-Cauchy]] prior $\tau_\bullet \sim \operatorname{HalfCauchy}(1)$ rather than an [[inverse_gamma_distribution|Inverse-Gamma]] $\operatorname{InverseGamma}(1, 1)$, which repels small variance components like $\tau_{\text{endpoint}}$ away from zero (see [[prior_choice|Prior choice]]). For the degrees of freedom we use the Juárez & Steel (2010) [[gamma_distribution|Gamma]] prior $\nu_a, \nu_b \sim \operatorname{Gamma}(2, 0.1)$ truncated to $\nu \ge 3$ so every Student-$t$ component keeps a finite variance; otherwise zero-failure providers with millions of calls can drift arbitrarily far into an infinite-variance tail.
+### Pair and endpoint effects
+
+$$
+c_{pj} \sim \operatorname{Normal}(0, \tau_{\text{pair}}^2), \qquad u_e \sim \operatorname{Normal}(0, \tau_{\text{endpoint}}^2)
+$$
+
+The pair effect $c_{pj}$ absorbs deployment-specific bugs (a broken parser or chat template on one model) so they do not drag down $b_p$, and $u_e$ separates serving tiers and quantizations within the same pair. Both stay Normal: fitting a Student-$t$ on $c_{pj}$ pushes its degrees of freedom straight to the top of the grid ($\nu = 100$) and lets $\nu$ trade off against $\tau_{\text{pair}}$.
+
+### Scale parameters
+
+$$
+\tau_{\text{model}},\, \tau_{\text{provider}},\, \tau_{\text{pair}},\, \tau_{\text{endpoint}},\, \tau_{\text{day}} \sim \operatorname{HalfCauchy}(1)
+$$
+
+We use a [[half_cauchy_distribution|Half-Cauchy]] prior on every standard deviation rather than an [[inverse_gamma_distribution|Inverse-Gamma]] $\operatorname{InverseGamma}(1, 1)$, which vanishes at zero and repels small variance components like $\tau_{\text{endpoint}}$ away from zero (see [[prior_choice|Prior choice]]).
+
+### Degrees of freedom
+
+$$
+\nu_a,\, \nu_b \sim \operatorname{Gamma}(2, 0.1)\;\mathbb{I}(\nu \ge 3)
+$$
+
+We use the Juárez & Steel (2010) [[gamma_distribution|Gamma]] prior truncated to $\nu \ge 3$ so every Student-$t$ component keeps a finite variance. Allowing $\nu \le 2$ gives infinite variance and lets zero-failure providers with millions of calls drift arbitrarily far into the tail.
 
 # Sampling
 
