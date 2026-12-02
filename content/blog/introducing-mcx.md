@@ -5,12 +5,13 @@ date: 2020-02-12
 
 The mathematical representation of graphical model is simple. Take the Beta-Binomial model, which is typically used to model the results of $N$ coin flips in introductory classes:
 
-```
-\begin{align*}
+$$
+\begin{aligned}
 p &\sim \operatorname{Beta}(1, 2)\\
 Y &\sim \operatorname{Binomial}(p)
-\end{align*}
-```
+\end{aligned}
+$$
+
 With a little experience you can quickly comprehend what they represent, their consequences. For instance that they implicitly define a *predictive distribution* $\operatorname{CoinFlip}(Y | N)$ and a *joint distribution* \$CoinFip (Y, p, N)\$[^1]. The equations are **declarative**: they describe a model, not a computation procedure. Which makes them very **user-friendly** in the sense that their representation of a model matches closely our mental representation. This is [[an_api_is_good_when_you_do_not_think_about_it|what great APIs do]].
 
 To build a useful Probabilistic Programming Library $\lor$ Language (PPL) we need to build at least two functions from this object: one that draws samples form the prior joint distribution, and the log-probability density function. But the one-to-any relationship between the notation and the functions we need in practice is not something that is easy to express in most programming languages. Designing a user-friendly API for a Probabilistic Programming Language is thus cursed.
@@ -39,15 +40,16 @@ Representing the model as a class becomes more tedious with complex graphical mo
 
 Existing PPLs have different ways to do this, I recommend Junpeng's [talk at PyData Córdoba](https://www.youtube.com/watch?v=WHoS1ETYFrw) for an overview, but we will take a different approach here. When I design an API, I like to take a sufficiently (but not too) complex example and to [[start_with_designing_the_api_you_want|start implementing the API I want]]. The following linear regression model will do:
 
-```
-\begin{align*}
-  Y &\sim \operatorname{Normal}(\theta, \sigma)\\
-  \theta &= \alpha + X^{T} \beta\\
-  \sigma &\sim \operatorname{HalfNormal}(1)\\
-  \alpha &\sim \operatorname{Normal}(0, 10)\\
-  \beta &\sim \operatorname{Normal}(0, 10)\\
-\end{align*}
-```
+$$
+\begin{aligned}
+Y &\sim \operatorname{Normal}(\theta, \sigma)\\
+\theta &= \alpha + X^{T} \beta\\
+\sigma &\sim \operatorname{HalfNormal}(1)\\
+\alpha &\sim \operatorname{Normal}(0, 10)\\
+\beta &\sim \operatorname{Normal}(0, 10)
+\end{aligned}
+$$
+
 It has random variables, random variables that are used to define othe random variables, and a mathematical expression. Assuming that the design matrix $X$ is given, it would make sense to implement the model as a python function of $X$ that returns the $Y$ values. [[design_by_manipulating_mock_code|In pseudo code]]:
 
 ```python

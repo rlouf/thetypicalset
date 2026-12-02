@@ -6,7 +6,7 @@ aliases:
 
 I used to have unfinished blog posts everywhere because these small bits of information did not justify a full blog post. A blog *post* is too ambitious, framing it as notes is already a lot better.
 
-[[literature_notes_should_be_kept_separate|Literature notes should be kept separate]], [[d6361b63-7810-4322-8951-88eb05a9d882|Projects are what we write for others]] and [[blog_posts_are_allowed_to_become_stale|Notes that can become stale should be blog posts]],
+[[literature_notes_should_be_kept_separate|Literature notes should be kept separate]], Projects are what we write for others and [[blog_posts_are_allowed_to_become_stale|Notes that can become stale should be blog posts]],
 
 ![[img/how-to-take-notes.jpeg]]
 

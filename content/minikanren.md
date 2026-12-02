@@ -4,7 +4,7 @@ aliases:
   - f4cf39be-6c6a-4a9d-804a-3879a98177bc
 ---
 
-[[http:/minikanren|miniKanren]] is a DSL for [[relational_programming|relational programming]]. It can be used to *declare* the relations between the parameters of a problem, and let the computer find the values of the parameters that satisfy these relations. While the original implementation is in Scheme, I will be focusing in these notes on [an implementation](https://github.com/pythological/kanren) in [[python|Python]].
+[miniKanren](http://minikanren.org/) is a DSL for [[relational_programming|relational programming]]. It can be used to *declare* the relations between the parameters of a problem, and let the computer find the values of the parameters that satisfy these relations. While the original implementation is in Scheme, I will be focusing in these notes on [an implementation](https://github.com/pythological/kanren) in Python.
 
 # Learn
 
@@ -13,7 +13,7 @@ The goal is to fully understand the python implementation. Here's a diagram that
 ![[img/kanren-learning.png]]
 
 ## TODO [[unification|Unification]]
-## TODO [[walko|walko]]
+## TODO walko
 ## TODO [[condp|condp]]
 # Projects
 
@@ -32,7 +32,7 @@ Puzzles are a good introduction to relational programming: they have a fixed num
 - To solve Sudoku puzzles ([[blog/solve-sudokus-kanren|blog post]])
   - The solver returns correct solution
   - *Hangs for simple grids*. [[condp|condp]] should help with this.
-- To solve the NYT's [Spelling Bee](https://www.nytimes.com/puzzles/spelling-bee) ([[blog/drafts/solve-spelling-bee-kanren|draft]])
+- To solve the NYT's [Spelling Bee](https://www.nytimes.com/puzzles/spelling-bee)
 - A [Wordle](https://www.nytimes.com/games/wordle/index.html) solver (TODO)
 - [Miracle Sudoku](http://www.hakank.org/picat/miracle_sudoku.pi) (TODO)
 - [Knight's tour](http://www.cs.trincoll.edu/~ram/cpsc352/notes/prolog/knightstour.html), a chess puzzle where we need to find a way for a knight to step on every square of a chessboard, only once (TODO).
@@ -42,11 +42,11 @@ Puzzles are a good introduction to relational programming: they have a fixed num
 
 - To connect two points with a line (e.g. Brownian bridge)
 - To implement a declarative version of the [[wavefunctioncollapse_algorithm|WaveFunctionCollapse algorithm]]
-  - I get a [RecursionError](https://github.com/pythological/kanren/issues/59) for > 1000 pixels (we will need [[trampoline_evaluation|Trampoline Evaluation]])
+  - I get a [RecursionError](https://github.com/pythological/kanren/issues/59) for > 1000 pixels (we will need Trampoline Evaluation)
   - The memory usage increases very quickly
   - Performance needs to be improved
 - To implement the [[markovjunior_algorithm|MarkovJunior algorithm]]
-  - I need to understand [[walko|walko]]
+  - I need to understand walko
   - Same performance concerns as with the [[wavefunctioncollapse_algorithm|WaveFunctionCollapse algorithm]]
 
 ## Gardening

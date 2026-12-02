@@ -5,7 +5,7 @@ aliases:
 source: https://www.bis.org/publ/bcbs188_fr.pdf
 ---
 
-Le LCR est un ratio à un mois défini par [[bale_iii|Bâle III]], qui compare les réserves de liquidité en HQLA (High quality liquid assets):
+Le LCR est un ratio à un mois défini par [[basel_iii|Bâle III]], qui compare les réserves de liquidité en HQLA (High quality liquid assets):
 
 - Cash: 1.
 - Titres de dette d'Etat: 1.

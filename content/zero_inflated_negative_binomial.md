@@ -8,11 +8,10 @@ aliases:
 
 The Zero-inflated [[negative_binomial_distribution|Negative Binomial]] (ZINB) model adresses both zero inflation and overdispersion in the data. It can be expressed as:
 
-```
-\begin{equation*}
- X_j \sim (1-\pi_j)\; \mathds{1}_{w_j=0} + \pi_j\; \operatorname{NegativeBinomial}(\mu_j, r)
-\end{equation*}
-```
+$$
+X_j \sim (1-\pi_j)\; \mathds{1}_{w_j=0} + \pi_j\; \operatorname{NegativeBinomial}(\mu_j, r)
+$$
+
 where the $w_j$ are indivicator variables such that $w_j=x_j=0$ with probability $1-\pi_j$ and $w_j=1$ with probability $\pi_j$. We typically model the $w_j$ using a logistic model.
 
 # Sample

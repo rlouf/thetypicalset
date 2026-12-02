@@ -7,12 +7,13 @@ aliases:
 
 Writing a goal that will apply the following rewrites to an expression:
 
-```
-\begin{align*}
+$$
+\begin{aligned}
 x + x &= 2 * x\\
 \log \left(\exp(x)\right) &= x
-\end{align*}
-```
+\end{aligned}
+$$
+
 ```python
 from numbers import Real
 

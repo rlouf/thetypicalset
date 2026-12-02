@@ -50,10 +50,10 @@ AePPL provides support for the following:
 - [[aeppl_and_convolutions|Convolutions]]
 - [[aeppl_and_elements_of_multi_dimensional_random_variables|Elements of multi-dimensional random variables]]
 - [[aeppl_and_mixtures|Mixtures]]
-- [[aeppl_and_variables_defined_by_a_loop|Variables defined by a loop]]
+- Variables defined by a loop
 - [[aeppl_and_marginalization|Marginalization]]
 - [[algebra_of_random_variables|Algebra of random variables]]
 - [[aeppl_and_stochastic_procresses|Stochastic processes]]
-- [[aeppl_and_clipping_rounding|Clipping/rounding random variables]]
+- Clipping/rounding random variables
 - [[aeppl_and_order_statistics|Order statistics]]
 - [[remove_the_normalization_constants|Remove the normalization constants]]

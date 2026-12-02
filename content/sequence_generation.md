@@ -20,15 +20,16 @@ $$
 
 Using this distribution, we generate sequence by, at each step, concatenating the last drawn token to the input sequence to generate a new token. For a sequence of length $L$, we can be represent this process by the following graphical model:
 
-```
-\begin{align*}
+$$
+\begin{aligned}
 y_1 &\sim LLM(s)\\
 y_2 &\sim LLM(s + y_1)\\
 y_3 &\sim LLM(s + y_1 + y_2)\\
 &\dots\\
 y_L &\sim LLM(s + y_1 + \dots + y_{L-1})
-\end{align*}
-```
+\end{aligned}
+$$
+
 where $+$ is an operator that appends the right operand to the sequence. This can be represented by the following Aesara code for a sequence of length 3, assuming the $LM$ random variable is defined:
 
 ```python

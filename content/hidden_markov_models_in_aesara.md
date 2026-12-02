@@ -4,23 +4,23 @@ aliases:
   - 41dbc34a-2004-4b65-99fc-cc73c0aeef76
 ---
 
-Implementing Hidden Markov Models is not easy in the existing probabilistic programming libraries in python, as they are unable to reconstruct the logprob because of the loops. In [[aesara|Aesara]] we just implement it like it is, as with [[0b066c70-be98-4a81-8565-d6da26924416|Mixture models]].
+Implementing Hidden Markov Models is not easy in the existing probabilistic programming libraries in python, as they are unable to reconstruct the logprob because of the loops. In [[aesara|Aesara]] we just implement it like it is, as with [[aeppl_and_mixtures|Mixture models]].
 
 Let us consider a hidden Markov model with $N_t$ time steps and $M_t$ possible states. The observation model is such that:
 
-```
-\begin{align*}
+$$
+\begin{aligned}
 (Y_t | S_t = c) &\sim \operatorname{N}\left(\mu_{c}, \sigma_{c}\right)\\
 S_t &\sim  \operatorname{Categorical}\left(\Gamma_0\right)
-\end{align*}
-```
+\end{aligned}
+$$
+
 The hidden state sequence is defined by the Markov relation:
 
-```
-\begin{equation*}
+$$
 P(S_t|S_{t-1}) = \Gamma
-\end{equation*}
-```
+$$
+
 Where the transition matrix $\Gamma$ is assumed to be constant.
 
 ```python

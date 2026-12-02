@@ -6,6 +6,6 @@ aliases:
 
 English: Quacking aspen French : Peuplier faux-tremble
 
-Related: European aspen, [[populus_tremula|Populus tremula]] which naturally grows in northen Europe.
+Related: European aspen, Populus tremula which naturally grows in northen Europe.
 
 Unfortunately [illegal to import in Europe](https://eur-lex.europa.eu/legal-content/FR/TXT/HTML/?uri=CELEX:02019R2072-20210101&from=EN#tocId82).

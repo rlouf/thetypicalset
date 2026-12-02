@@ -39,15 +39,14 @@ The difficulty of differentiating through loops and the necessity to model them 
 
 A motivation for implementation a new control flow IR in Aesara comes from the desire to differentiate through expressions like:
 
-```
-\begin{equation*}
-    f(x) =
-        \begin{cases}
-            0 & \text{if}\; x \geq 0\\
-            x^2 & \text{otherwise}\\
-        \end{cases}
-\end{equation*}
-```
+$$
+f(x) =
+\begin{cases}
+0 & \text{if}\; x \geq 0\\
+x^2 & \text{otherwise}\\
+\end{cases}
+$$
+
 JAX can already take the gradient of control flow:
 
 ```python

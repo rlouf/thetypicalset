@@ -13,21 +13,17 @@ HMC requires users to specify two parameters:
 
 NUTS = extension of HMC that eliminates the need to specify a fixed value of $N$. The metric used to tell us when we have simulated the dynamics for long enough is the squared distance between the initial position $\theta$ and current position $\tilde{\theta}$:
 
-```latex
-\begin{equation}
-  \left(\tilde{\theta} = \theta)^{2}
-\end{equation}
-```
+$$
+(\tilde{\theta} - \theta)^{2}
+$$
 
-It derivative is given by:
+Its derivative is given by:
 
-```latex
-\begin{equation}
-  \left(\tilde{\theta} - \theta) \dot \tilde{r}
-\end{equation}
-```
+$$
+(\tilde{\theta} - \theta) \cdot \tilde{r}
+$$
 
-where $\tilde{r}$ is the current momentum. The idea is to run the integrator until the above quantity becomes negative. `\However`{=latex}, this algorithm is not guaranteed to converge./
+where $\tilde{r}$ is the current momentum. The idea is to run the integrator until the above quantity becomes negative. However, this algorithm is not guaranteed to converge.
 
 # The NUTS algorithm
 

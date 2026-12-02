@@ -6,12 +6,12 @@ aliases:
 
 The Laplacian function kernel defines a stationary [[gaussian_process|gaussian process]], the Ornstein-Uhlenbeck process:
 
-```latex
-\begin{align*}
-\displaystyle
+$$
+\begin{aligned}
+
 K(x, x') &= \sigma^2\,\exp\left(-\frac{|d|}{l}\right),\quad d=x'-x
-\end{align*}
-```
+\end{aligned}
+$$
 
 Unlike the [[wiener_kernel|Wiener process]], this process is *mean reverting* and admits a stationary probability distribution. It is convenient to model *time-series*. It can be seen as a *noisy relaxation model*. ((rasmussen2003) p.212)
 

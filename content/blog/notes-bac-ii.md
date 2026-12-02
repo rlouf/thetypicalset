@@ -23,32 +23,30 @@ Cette courbe-ci est aussi éloignée d'une simple loi normale, avec des pics aut
 
 On note $\theta_n \in \left[0, 20\right]$ la moyenne brute du candidat $n$, c'est-à-dire avant l'intervention du jury :
 
-```latex
-\begin{equation*}
+$$
 \theta_n \sim \operatorname{Normal}(\mu, \sigma)
-\end{equation*}
-```
+$$
 
 $\mu$ est la "vraie" moyenne des notes du bac, $\sigma$ sa "vraie" déviation standard. Une inspection rapide du graphe nous permet de définir les priors vaguement informatifs suivants:
 
-```latex
-\begin{align*}
-  \displaystyle
-  \mu &\sim \operatorname{Normal}(12,2)\\
-  \sigma &\sim \max \left[0, \operatorname{Normal}(2.5, 2)\right]
-\end{align*}
-```
+$$
+\begin{aligned}
+
+\mu &\sim \operatorname{Normal}(12,2)\\
+\sigma &\sim \max \left[0, \operatorname{Normal}(2.5, 2)\right]
+\end{aligned}
+$$
 
 Cependant nous ne disposons par des notes individuelles $\left\{\theta_n\right\}_{n=1\dots N_{candidats}}$, mais du vecteur des $N_i$ le nombre de candidats ayant obtenu la note $i$. Pour obtenir ce vecteur les notes sont visiblement arrondies au dixième de point près : nous supposerons qu'une note entre $0$ et $0.5$ sera arrondie à 0, entre $0.5$ et $1.5$ à $1$, etc.
 
 Notons $\mathbf{N} = \left(N_0, \dots, N_{201}\right)$ le vecteur qui contient le nombre $N_0$ de notes arrondies à $0$, ... $N_{201}$ le nombre de notes arrondies à 20. Nous supposons que ce vecteur est distribué selon une loi multinomiale, où la probabilité de tomber dans la $i$ -ème catégorie est donnée par l'intégrale de la distribution des $\theta$ entre $0.1 * i -0.5$ et $0.1*i + 0.5$:
 
-```latex
-\begin{align*}
+$$
+\begin{aligned}
 \mathbf{N} &\sim \operatorname{Multinomial}(\mathbf{p}, N_{candidats})\\
-  p_{i} &= \int_{0.1\,i-0.05}^{0.1\,i + 0.05} P(\theta_n=\theta|\mu,\sigma) \mathrm{d}\theta
-\end{align*}
-```
+p_{i} &= \int_{0.1\,i-0.05}^{0.1\,i + 0.05} P(\theta_n=\theta|\mu,\sigma) \mathrm{d}\theta
+\end{aligned}
+$$
 
 Le modèle est bien moins compliqué que ça en a l'air. On peut l'utiliser pour simuler de fausses données avec le code suivant:
 
@@ -80,12 +78,12 @@ On observe un évident effet d'arrondi autour des notes:
 
 On note $\Omega = \left\{8, 10, 12, 14, 16\right\}$ l'ensemble des notes pour lesquelles on s'attend à observer un effet de seuil et $\tilde{\theta}_n$ la note du candidat $n$ après intervention du jury. On suppose que la probabilité que le jury intervienne, i.e. que $\tilde{\theta}_n \in \Omega$ décroit de façon exponentielle en fonction de la distance entre $\bar{\theta}_n$ et $\omega_{f(n)}$ où $f(n)$ est l'indice de la note seuil correspondante à la note de l'élève $n$ dans $\Omega$ :
 
-```latex
-\begin{align*}
-  \mathbf{\alpha} &\sim \operatorname{Exponential}(5.)\\
-  P(\tilde{\theta}_{n} = \omega_{f(n)}) &= \exp \left(-\alpha_{f(n)} (\omega_{f(n)} - \bar{\theta}_{n})\right)
-\end{align*}
-```
+$$
+\begin{aligned}
+\mathbf{\alpha} &\sim \operatorname{Exponential}(5.)\\
+P(\tilde{\theta}_{n} = \omega_{f(n)}) &= \exp \left(-\alpha_{f(n)} (\omega_{f(n)} - \bar{\theta}_{n})\right)
+\end{aligned}
+$$
 
 Comme précédemment avec le modèle gaussien il est possible de générer des données synthétiques à partir de ce modèle:
 

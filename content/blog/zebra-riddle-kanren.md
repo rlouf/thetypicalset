@@ -155,4 +155,4 @@ The Norwegian drinks water and the Japanese owns the zebra!
 
 miniKanren's python implementation, `kanren`, allowed us to provide a very intuitive an easy-to-read solution to the Zebra puzzle. Being able to use python's data structures for relational programming goes a long way making miniKanren user friendly, and I hope this convinced you like it did convince me!
 
-In a next post we will see how you can make your own objects "unifiable" and thus use relational programming with an existing codebase. This is already what [is happening in aesara](https://github.com/aesara-devs/aesara/blob/main/aesara/graph/unify.py), where Ops and Variables have been made unifiable so we can do some [[~/projects/thetypicalset/org/blog/identify-horsehoe|pattern matching on Aesara graphs]].
+In a next post we will see how you can make your own objects "unifiable" and thus use relational programming with an existing codebase. This is already what [is happening in aesara](https://github.com/aesara-devs/aesara/blob/main/aesara/graph/unify.py), where Ops and Variables have been made unifiable so we can do some [[blog/identify-horsehoe|pattern matching on Aesara graphs]].

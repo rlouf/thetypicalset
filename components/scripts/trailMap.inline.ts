@@ -11,7 +11,8 @@ import {
 } from "d3"
 
 const TRAIL_KEY = "garden-trail"
-const LAYOUT_KEY = "garden-layout-v3"
+const LAYOUT_KEY = "garden-layout-v4"
+const MIN_STUB_CHARS = 25
 
 interface NodePos {
   x: number
@@ -621,12 +622,22 @@ document.addEventListener("nav", async () => {
       allSlugs = []
       allEdges = []
 
+      const keptSlugs = new Set<string>()
       for (const [k, v] of Object.entries(data)) {
+        if ((v.content ?? "").trim().length < MIN_STUB_CHARS) continue
         const src = simplifySlug(k as FullSlug)
+        keptSlugs.add(src)
         allSlugs.push(src)
         if (v.title) titles[src] = v.title
+      }
+
+      for (const [k, v] of Object.entries(data)) {
+        const src = simplifySlug(k as FullSlug)
+        if (!keptSlugs.has(src)) continue
         for (const link of v.links ?? []) {
-          allEdges.push({ source: src, target: link })
+          if (keptSlugs.has(link)) {
+            allEdges.push({ source: src, target: link })
+          }
         }
       }
 

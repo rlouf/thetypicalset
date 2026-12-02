@@ -17,27 +17,21 @@ The key is to realize that the above distributions are the results of different 
 
 It is known that the inter-event time between human actions such as responding to emails follows a Pareto distribution so we will assume that the inter-session time follows a Pareto distribution:
 
-```latex
-\begin{equation}
-  T_{session} \sim \operatorname{Pareto}(\alpha)
-\end{equation}
-```
+$$
+T_{session} \sim \operatorname{Pareto}(\alpha)
+$$
 
 We will assume a distribution with shorter tails yet flexible for inter-actions times:
 
-```latex
-\begin{equation}
- T_{action} \sim \operatorname{Gamma}(k, \theta)
-\end{equation}
-```
+$$
+T_{action} \sim \operatorname{Gamma}(k, \theta)
+$$
 
 So the inter-event time $T$ in the data is given by a mixture:
 
-```latex
-\begin{equation}
-  P(T|k,\theta,\alpha) = \omega_{a}\, P(T_{action}|k,\theta) + \omega_{s}\, P(T_{session}|\alpha)
-\end{equation}
-```
+$$
+P(T|k,\theta,\alpha) = \omega_{a}\, P(T_{action}|k,\theta) + \omega_{s}\, P(T_{session}|\alpha)
+$$
 
 The implementation in PyMC3 is straightforward:
 
@@ -68,11 +62,9 @@ with pm.Model() as mixture_model:
 
 To delineate sessions we need to find a time scale $\Delta t$ such that if no actions has been performed since more than $\Delta t$ we consider the session to be over. We look for the maximum value of $\Delta t$ such that:
 
-```latex
-\begin{equation}
-  P(T = \Delta t| inter-actions) > \epsilon\:P(T = \Delta t| inter-sessions)
-\end{equation}
-```
+$$
+P(T = \Delta t| inter-actions) > \epsilon\:P(T = \Delta t| inter-sessions)
+$$
 
 Where $\epsilon$ is a constant to dermine (we can probably use decision theory for that). Choosing $\epsilon=1$ we found the following posterior distribution for $\Delta t$:
 
