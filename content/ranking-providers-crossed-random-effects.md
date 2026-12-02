@@ -64,9 +64,18 @@ We use the Juárez & Steel (2010) [[gamma_distribution|Gamma]] prior truncated t
 
 # Sampling
 
-We fit the model with Metropolis-within-[[gibbs_sampling|Gibbs sampling]] using two scale mixtures: the [[gaussian_scale_mixture|Normal-Gamma representation]] of the Student-$t$ effects and the [[half_cauchy_distribution|Inverse-Gamma representation]] of the Half-Cauchy scales (Huang & Wand 2013).
+The input data are daily endpoint counts $(n_{ed}, k_{ed})$ — total tool-call requests and failed tool calls — aggregated over a seven-day window from OpenRouter's hourly telemetry. We keep `(provider, model)` cells averaging at least $1{,}000$ tool calls per day on models served by two or more providers (a model served by one provider cannot be separated from that provider), keep endpoints averaging at least $100$ calls per day within those cells, and exclude providers whose documentation does not cover tool calling. (For example, the November 24–30 window has $48$ models, $60$ providers, and $550$ endpoints.)
 
-Each iteration updates $z_{ed}$ with a vectorized random-walk Metropolis step scaled to the local conditional precision, then draws $\eta_e$ conjugately. Because thousands of calls pin each cell's level, alternating between $b_p$ and $c_{pj}$ mixes slowly; we draw $(\mu, a, b)$ with $c_{pj}$ integrated out, then recover $c_{pj}$ from the residuals. Three extra moves keep the chains mixing across edge cases: joint $(\eta_e, z_{ed})$ and $(b_p, \eta_e, z_{ed})$ shifts for zero-failure cells, exact conditional centering shifts along the $(\mu, \bar{a}, \bar{b})$ ridge, and a non-centered ASIS interweaving step (Yu & Meng 2011) on $(\tau_{\text{day}}, z)$. Each $\nu$ is sampled on a discrete grid weighted by exact [[gamma_distribution|Gamma]] Voronoi cell masses.
+We fit the model with two chains of Metropolis-within-[[gibbs_sampling|Gibbs sampling]] using two scale mixtures: the [[gaussian_scale_mixture|Normal-Gamma representation]] of the Student-$t$ effects and the [[half_cauchy_distribution|Inverse-Gamma representation]] of the Half-Cauchy scales (Huang & Wand 2013).
+
+Chains are initialized at each day's empirical log-odds $z_{ed}^{(0)} = \log\frac{k_{ed} + 1/2}{n_{ed} - k_{ed} + 1/2}$ with local sampling variance $s_{ed}^2 = (k_{ed} + 1/2)^{-1} + (n_{ed} - k_{ed} + 1/2)^{-1}$. Only the daily log-odds $z_{ed}$ touch the raw counts $(n_{ed}, k_{ed})$ directly through the Binomial log-likelihood $k_{ed} z_{ed} - n_{ed} \log(1 + e^{z_{ed}})$; every higher layer only sees the current latent $z_{ed}$. Each iteration runs:
+
+- A vectorized random-walk Metropolis step on every $z_{ed}$ against $(n_{ed}, k_{ed})$ and $\eta_e$, with step size scaled to $(s_{ed}^{-2} + \tau_{\text{day}}^{-2})^{-1/2}$, followed by a conjugate Normal draw of $\eta_e$ given its days.
+- Joint Metropolis shifts on $(\eta_e, z_{ed})$ and $(b_p, \eta_e, z_{ed})$ against the Binomial likelihood while holding residuals fixed, so zero-failure endpoints and providers mix freely, plus a non-centered ASIS interweaving step (Yu & Meng 2011) on $(\tau_{\text{day}}, z)$ along $z_{ed} = \eta_e + \tau_{\text{day}}\epsilon_{ed}$.
+- Conjugate Normal draws of $(\mu, a, b)$ from the endpoint levels $\eta_e$ with the pair effects $c_{pj}$ integrated out (alternating between $b_p$ and $c_{pj}$ crawls when thousands of calls pin each cell), followed by exact conditional centering shifts along the $(\mu, \bar{a}, \bar{b})$ ridge and recovery of $c_{pj}$ and $u_e$ from the residuals.
+- Conjugate updates of all variance components through their Huang–Wand auxiliary variables, Gamma draws for the Student-$t$ precision weights, and discrete draws of $\nu_a, \nu_b$ weighted by exact [[gamma_distribution|Gamma]] Voronoi cell masses.
+
+We run $20{,}000$ iterations per chain ($5{,}000$ burn-in, thinned by $15$) and reject any fit whose worst split $\hat{R} > 1.05$ or minimum $\text{ESS} < 100$ across the variances, $\mu$, model effects, and provider effects.
 
 # Tiers
 
