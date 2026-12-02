@@ -6,7 +6,6 @@ import readingTime from "reading-time"
 import { QuartzEmitterPlugin } from "../quartz/plugins/types"
 import { CustomOgImagesEmitterName } from "../quartz/plugins/emitters/ogImage"
 import { i18n } from "../quartz/i18n"
-import { unescapeHTML } from "../quartz/util/escape"
 import { FullSlug, isAbsoluteURL, QUARTZ } from "../quartz/util/path"
 import { BuildCtx } from "../quartz/util/ctx"
 import { QuartzPluginData } from "../quartz/plugins/vfile"
@@ -68,86 +67,11 @@ function hashSlug(slug: string): number {
   return h >>> 0
 }
 
-function cleanExcerpt(raw: string, slug: string): string {
-  if (slug === "index") {
-    return "Personal notes, essays, and longform write-ups by Rémi Louf."
-  }
-
-  let s = unescapeHTML(raw)
-    // Strip leading emojis / pictographs that serif fonts do not carry
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-
-  // If the excerpt hits a display TeX macro, trim back to the last clean prose boundary
-  const texCut = s.search(/\\(?:frac|begin|operatorname|sum|int|left|right|prod|mathbb|boldsymbol|mathcal)/)
-  if (texCut !== -1) {
-    s = s.slice(0, texCut).trim()
-    // Drop dangling equation LHS after a colon (e.g. "has density: p(x | ...) =")
-    if (/:\s*[^:.!?]*$/.test(s)) {
-      s = s.replace(/:\s*[^:.!?]*$/, ".")
-    }
-    s = s.replace(/[=:;,]\s*$/, "").trim()
-  }
-
-  // Replace simple inline LaTeX symbols with Unicode
-  const replacements: [RegExp, string][] = [
-    [/\\mid\b/g, "|"],
-    [/\\sim\b/g, "~"],
-    [/\\ge\b/g, "≥"],
-    [/\\le\b/g, "≤"],
-    [/\\times\b/g, "×"],
-    [/\\to\b/g, "→"],
-    [/\\infty\b/g, "∞"],
-    [/\\nu\b/g, "ν"],
-    [/\\mu\b/g, "μ"],
-    [/\\sigma\b/g, "σ"],
-    [/\\tau\b/g, "τ"],
-    [/\\alpha\b/g, "α"],
-    [/\\beta\b/g, "β"],
-    [/\\lambda\b/g, "λ"],
-    [/\\pi\b/g, "π"],
-    [/\\theta\b/g, "θ"],
-    [/\\delta\b/g, "δ"],
-    [/\\eta\b/g, "η"],
-    [/\\!/g, ""],
-    [/\\,/g, " "],
-    [/\^2\b/g, "²"],
-    [/\^(\d)/g, "$1"],
-    [/t_ν/g, "tν"],
-  ]
-  for (const [re, rep] of replacements) {
-    s = s.replace(re, rep)
-  }
-
-  // Clean up any leftover dangling "=" or trailing colon
-  s = s.replace(/\s+[a-zA-Z0-9_()|, ]+\s*=\s*$/, "").replace(/[:;]\s*$/, ".").trim()
-
-  // If raw backslashes or TeX braces still dominate, omit the excerpt gracefully
-  if (/[\\{}]/.test(s)) {
-    const firstSafe = s.search(/[\\{}]/)
-    s = s.slice(0, firstSafe).replace(/[:;,\s(]+$/, "").trim()
-  }
-
-  // Skip stub/index-like excerpts that are too short or just heading lists
-  if (s.length < 36) return ""
-
-  // Word-boundary truncation around 155 characters
-  const maxLen = 155
-  if (s.length > maxLen) {
-    const cut = s.slice(0, maxLen)
-    const lastSpace = cut.lastIndexOf(" ")
-    s = (lastSpace > 80 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:\s—-]+$/, "") + "…"
-  }
-
-  return s
-}
-
 function titleFontSize(title: string): number {
-  if (title.length <= 26) return 62
-  if (title.length <= 48) return 52
-  if (title.length <= 76) return 44
-  return 37
+  if (title.length <= 24) return 72
+  if (title.length <= 46) return 60
+  if (title.length <= 74) return 50
+  return 42
 }
 
 function buildEyebrow(fileData: QuartzPluginData, locale: string): string {
@@ -172,13 +96,12 @@ export async function renderCardPng(
     slug: string
     title: string
     eyebrow: string
-    excerpt: string
     siteTitle: string
     domain: string
   },
   fonts: SatoriOptions["fonts"],
 ): Promise<Buffer> {
-  const { slug, title, eyebrow, excerpt, siteTitle, domain } = opts
+  const { slug, title, eyebrow, siteTitle, domain } = opts
 
   // Deterministic angle along the left-facing arc of the typical-set shell (142°..218°)
   const h = hashSlug(slug)
@@ -232,7 +155,6 @@ export async function renderCardPng(
           left: 0,
         }}
       >
-        {/* Soft typical-set annulus band */}
         <circle
           cx={cx}
           cy={cy}
@@ -241,7 +163,6 @@ export async function renderCardPng(
           stroke="#F4F6F9"
           strokeWidth="44"
         />
-        {/* Primary typical-set shell hairline */}
         <circle
           cx={cx}
           cy={cy}
@@ -250,7 +171,6 @@ export async function renderCardPng(
           stroke="#D7DCE4"
           strokeWidth="1.75"
         />
-        {/* Inner faint reference ring */}
         <circle
           cx={cx}
           cy={cy}
@@ -260,7 +180,6 @@ export async function renderCardPng(
           strokeWidth="1.25"
           strokeDasharray="4 7"
         />
-        {/* Subtle trail edge from inner node to the sample point */}
         <line
           x1={n3x}
           y1={n3y}
@@ -278,11 +197,9 @@ export async function renderCardPng(
           stroke="#DCE0E7"
           strokeWidth="1.25"
         />
-        {/* Muted companion nodes */}
         <circle cx={n1x} cy={n1y} r="4.5" fill="#C7CDD6" />
         <circle cx={n2x} cy={n2y} r="4" fill="#D2D7DF" />
         <circle cx={n3x} cy={n3y} r="4" fill="#D2D7DF" />
-        {/* Active sample point on the typical-set shell */}
         <circle
           cx={dotX}
           cy={dotY}
@@ -321,14 +238,14 @@ export async function renderCardPng(
         </div>
       </div>
 
-      {/* Title & excerpt */}
+      {/* Title only */}
       <div
         style={{
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
           maxWidth: "740px",
-          marginTop: "-10px",
+          marginTop: "-8px",
         }}
       >
         <div
@@ -343,21 +260,6 @@ export async function renderCardPng(
         >
           {title}
         </div>
-        {excerpt && (
-          <div
-            style={{
-              fontFamily: "Source Serif 4",
-              fontWeight: 400,
-              fontSize: "24px",
-              lineHeight: 1.46,
-              color: "#555555",
-              marginTop: "22px",
-              maxWidth: "710px",
-            }}
-          >
-            {excerpt}
-          </div>
-        )}
       </div>
 
       {/* Bottom editorial bar */}
@@ -378,7 +280,6 @@ export async function renderCardPng(
             gap: "12px",
           }}
         >
-          {/* Mini typical-set mark matching favicon */}
           <svg width="26" height="26" viewBox="0 0 512 512">
             <circle cx="256" cy="256" r="176" fill="none" stroke="#333333" strokeWidth="34" />
             <circle cx="256" cy="256" r="20" fill="#B8B8B8" />
@@ -436,12 +337,6 @@ async function emitCard(
   const titleSuffix = cfg.pageTitleSuffix ?? ""
   const title =
     (fileData.frontmatter?.title ?? i18n(cfg.locale).propertyDefaults.title) + titleSuffix
-  const rawDesc =
-    fileData.frontmatter?.socialDescription ??
-    fileData.frontmatter?.description ??
-    fileData.description?.trim() ??
-    ""
-  const excerpt = cleanExcerpt(rawDesc, slug)
   const eyebrow = buildEyebrow(fileData, cfg.locale)
 
   const png = await renderCardPng(
@@ -449,7 +344,6 @@ async function emitCard(
       slug,
       title,
       eyebrow,
-      excerpt,
       siteTitle: cfg.pageTitle,
       domain: cfg.baseUrl ?? "thetypicalset.com",
     },
@@ -476,7 +370,6 @@ export const TypicalSetOgImages: QuartzEmitterPlugin = () => ({
       .map(([, vfile]) => vfile.data)
       .filter((d) => d.frontmatter?.socialImage === undefined)
 
-    // Render in small parallel batches for fast CI builds
     const batchSize = 8
     for (let i = 0; i < files.length; i += batchSize) {
       const batch = files.slice(i, i + batchSize)
