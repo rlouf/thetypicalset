@@ -11,7 +11,7 @@ import {
 } from "d3"
 
 const TRAIL_KEY = "garden-trail"
-const LAYOUT_KEY = "garden-layout-v2"
+const LAYOUT_KEY = "garden-layout-v3"
 
 interface NodePos {
   x: number
@@ -88,7 +88,7 @@ function computeLayout(slugs: string[], edges: GraphLink[]): Record<string, Node
   const nodes: GraphNode[] = sorted.map((slug) => ({
     id: slug,
     x: (rng() - 0.5) * 1100,
-    y: (rng() - 0.5) * 380,
+    y: (rng() - 0.5) * 520,
   }))
 
   const nodeSet = new Set(sorted)
@@ -97,15 +97,15 @@ function computeLayout(slugs: string[], edges: GraphLink[]): Record<string, Node
     .map((e) => ({ source: e.source, target: e.target }))
 
   const sim = forceSimulation(nodes)
-    .force("charge", forceManyBody().strength(-42))
+    .force("charge", forceManyBody().strength(-46))
     .force(
       "link",
       forceLink<GraphNode, any>(validEdges)
         .id((d: GraphNode) => d.id)
-        .distance(44),
+        .distance(46),
     )
-    .force("x", forceX(0).strength(0.03))
-    .force("y", forceY(0).strength(0.16))
+    .force("x", forceX(0).strength(0.032))
+    .force("y", forceY(0).strength(0.085))
     .force("center", forceCenter(0, 0))
     .alphaDecay(0.05)
     .stop()
@@ -642,7 +642,7 @@ document.addEventListener("nav", async () => {
 
       graphBBox = computeBBox(
         allSlugs.map((s) => positions[s]).filter(Boolean) as NodePos[],
-        75,
+        28,
       )
 
       dataLoaded = true
