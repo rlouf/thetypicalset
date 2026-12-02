@@ -6,27 +6,26 @@ aliases:
   - 45ccc897-f07c-4adc-9142-9ae8870fbddc
 ---
 
-The Half-Cauchy distribution $\operatorname{HalfCauchy}(A)$ with scale $A > 0$ is the positive half of the [[cauchy_distribution|Cauchy distribution]]:
+The Half-Cauchy is defined on $\mathbb{R}^+$ and is [[cauchy_distribution|Cauchy distributed]] on this domain:
 
 $$
 p(x \mid A) = \frac{2}{\pi A \left(1 + (x / A)^2\right)}, \qquad x > 0
 $$
 
-It has finite, positive density $2 / (\pi A)$ at $x = 0$ and heavy tails ($O(x^{-2})$), so its mean and variance are infinite. Those two properties make it a strong default prior for hierarchical standard deviations $\tau$ (Gelman 2006; see [[prior_choice|Prior choice]]): unlike an [[inverse_gamma_distribution|Inverse-Gamma]] prior, it lets near-zero variance components shrink cleanly to zero while still accommodating genuinely large group scales.
+It has finite density $2 / (\pi A)$ at $x = 0$ and heavy tails, which makes it a better default prior for hierarchical standard deviations than an [[inverse_gamma_distribution|Inverse-Gamma]] (Gelman 2006; see [[prior_choice|Prior choice]]).
 
-# Inverse-Gamma scale mixture
+# Inverse-Gamma mixture
 
-A Half-Cauchy prior on a standard deviation $\tau$ can be written as a scale mixture of [[inverse_gamma_distribution|Inverse-Gamma]] distributions (Wand et al. 2011; Huang & Wand 2013):
+$\tau \sim \operatorname{HalfCauchy}(A)$ is equivalent to a mixture of two [[inverse_gamma_distribution|Inverse-Gamma]] distributions (Wand et al. 2011; Huang & Wand 2013):
 
 $$
 \begin{aligned}
 \tau^2 \mid \xi &\sim \operatorname{InverseGamma}\!\left(\tfrac{1}{2},\, \xi^{-1}\right) \\
 \xi &\sim \operatorname{InverseGamma}\!\left(\tfrac{1}{2},\, A^{-2}\right)
 \end{aligned}
-\quad \Longleftrightarrow \quad \tau \sim \operatorname{HalfCauchy}(A)
 $$
 
-Writing $u = \xi^{-1} \sim \operatorname{Gamma}(1/2, A^{-2})$, this gives exact conjugate [[gibbs_sampling|Gibbs]] conditionals whenever $\tau^2$ is the variance of $m$ zero-mean Normal (or precision-weighted Student-$t$) effects with weighted sum of squares $S$:
+Writing $u = \xi^{-1} \sim \operatorname{Gamma}(1/2, A^{-2})$, the conjugate [[gibbs_sampling|Gibbs]] conditionals for the variance $\tau^2$ of $m$ zero-mean Normal (or precision-weighted Student-$t$) effects with sum of squares $S$ are:
 
 $$
 \begin{aligned}
@@ -35,7 +34,7 @@ u \mid \tau^2 &\sim \operatorname{Gamma}\!\left(1,\, \frac{1}{A^2} + \frac{1}{\t
 \end{aligned}
 $$
 
-This trick powers both the [[horsehoe|Horseshoe prior]] and the hierarchical scale updates in [[ranking-providers-crossed-random-effects|provider ranking]].
+This is used for the [[horsehoe|Horseshoe prior]] and for the scale parameters in [[ranking-providers-crossed-random-effects|provider ranking]].
 
 # References
 
