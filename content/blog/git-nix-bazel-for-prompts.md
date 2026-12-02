@@ -6,11 +6,11 @@ tags:
 ---
 
 *The Advent of Harnesses — **Part 3 of 7** (Dec 8)*
-*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Co-Driving a Shell](./stop-staring-at-diffs) · 3. **Git, Nix, and Bazel for Prompts** · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
+*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Verbosity Is About Trust](./verbosity-is-about-trust) · 3. **Git, Nix, and Bazel for Prompts** · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
 
 ---
 
-At the end of [Part 2](./stop-staring-at-diffs), we compressed a 40-step coding turn down to one receipt line:
+At the end of [Part 2](./verbosity-is-about-trust), we compressed a 40-step coding turn down to one receipt line:
 
 ```console
 ✓ 7 steps · 3 files edited · 9 commands passed · 14s · /show 12 for details
