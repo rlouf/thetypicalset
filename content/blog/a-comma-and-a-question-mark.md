@@ -30,13 +30,13 @@ The question mark does a different job, so it gets a different tool.
 
 ![[blog/img/shell-ask.gif]]
 
-A question might be answered from what the model already knows, or it might need to read a file on my disk, or check something current on the web. So the question mark hands the prompt to a small local agent instead (the Amazing [Pi](https://pi.dev)). I've given it a deliberately narrow toolset: it can read files and it can search the web, and nothing else. No writing, no editing, no running shell commands. I want it to *look things up*, not erase my hard drive. The answer comes back rendered as markdown, right there in the terminal.
+A question might be answered from what the model already knows, or it might need to read a file on my disk, or check something current on the web. So the question mark hands the prompt to a small local agent instead (the Amazing [Pi](https://pi.dev)). I've given it a [[safety-lives-in-the-namespace|deliberately narrow toolset]]: it can read files and it can search the web, and nothing else. No writing, no editing, no running shell commands. I want it to *look things up*, not erase my hard drive. The answer comes back rendered as markdown, right there in the terminal.
 
 ## It's not about what it can do
 
 The comma never executes anything. It proposes; I dispose. The model is good enough to draft `git log --oneline --graph` and nowhere near trusted enough to run it unseen, so the command lands on my prompt line and waits for me to hit enter. One keystroke between "here's a candidate" and "yes, do that", full safety.
 
-The two exclamation marks that *act* on instructions instead of suggesting commands are still cooking. Handing an agent permission to do things in my shell, rather than just look things up, is a different kind of evening, and I'm in no rush. That's a post for later.
+The two exclamation marks that *act* on instructions instead of suggesting commands are still cooking. [[blog/one-tool-everything-is-a-file|Handing an agent permission to do things in my shell]], rather than just look things up, is a different kind of evening, and I'm in no rush. That's a post for later.
 
 ## An evening well spent
 

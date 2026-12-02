@@ -64,3 +64,6 @@ reduced_term = var()
 ```
 
 # References
+
+([[minikanren|miniKanren]] · [[rewrites_implement_facts|Rewrites implement facts]] · [[blog/symbolic-aesara|Rewriting Aesara graphs]])
+

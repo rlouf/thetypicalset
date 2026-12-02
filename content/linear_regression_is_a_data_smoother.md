@@ -27,3 +27,6 @@ $$
 # Reference
 
 - [Notes of Cosma Shalizi on regression](https://www.stat.cmu.edu/~cshalizi/uADA/12/lectures/ch01.pdf)
+
+([[bayesian_statistics|Bayesian statistics]] · [[gaussian_process|Gaussian process]])
+

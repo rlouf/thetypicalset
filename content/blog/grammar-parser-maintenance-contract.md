@@ -48,7 +48,7 @@ Same operation, incompatible wire formats: different token vocabularies,
 boundary markers, and argument serialization schemes.
 
 To return a nice array of JSON objects with the generated tool calls, you need
-to parse the model output back into a clean API response. In practice, each of
+to [[model-space-transport-space|parse the model output back into a clean API response]]. In practice, each of
 the M applications (vLLM, SGLang, TensorRT-LLM, transformers, etc.) ends up
 writing custom parsers for each model it wants to support. And that is only
 half of the implementation burden.
@@ -105,7 +105,7 @@ Today each team reverse-engineers this independently from chat templates and
 (if they're lucky) documentation.
 
 The result is N models × M implementations of the same format knowledge,
-developed in parallel with no shared contract. A new model ships, and grammar
+developed in parallel with no shared contract (part of why [[tool-sprawl-is-protocol-fragmentation|tool sprawl is a symptom of protocol fragmentation]] — we later measured the production fallout with a [[ranking-providers-crossed-random-effects|provider ranking model]] and a [[detecting-deployment-changepoints|changepoint model]]). A new model ships, and grammar
 engine maintainers and inference engine maintainers both start the same
 reverse-engineering work from scratch.
 

@@ -82,3 +82,6 @@ Attempting to generalize a linear PRNG into splittable one is problematic:
 
 1.  Split in half.
 2.  Jump to a random place in the linear sequence.
+
+([[blog/jax-parallel-mcmc|Massively parallel MCMC with JAX]] · [[blackjax|Blackjax]])
+

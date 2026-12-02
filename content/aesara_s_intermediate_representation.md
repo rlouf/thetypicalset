@@ -111,3 +111,6 @@ We need to balance relational programming and differentiation. Note that the pap
   The problem is that current frameworks "work".
 
   > On the other hand, there is little incentive to build high quality back ends that support other features, because all the front ends currently work in terms of monolithic
+
+([[aesara|Aesara]] · [[ops|Ops]] · [[rewrites_implement_facts|Rewrites implement facts]] · [[blog/symbolic-aesara|Rewriting Aesara graphs]])
+

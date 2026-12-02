@@ -21,3 +21,6 @@ aliases:
 
 - [Formally justified and modular Bayesian inference for probabilistic programs](https://www.repository.cam.ac.uk/bitstream/handle/1810/295167/thesis.pdf?sequence=1&isAllowed=y)
 - [Modular construction of Bayesian inference algorithms](http://approximateinference.org/accepted/ScibiorGhahramani2016.pdf)
+
+([[bayesian_statistics|Bayesian statistics]] · [[aeppl|AePPL]] · [[the_probability_monad|The probability monad]] · [[samples_in_measure_theory|Samples in Measure Theory]])
+

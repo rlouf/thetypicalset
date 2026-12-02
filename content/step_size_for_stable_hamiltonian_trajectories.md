@@ -32,3 +32,6 @@ When $\epsilon/\sigma > 2$ these eigenvalues are real and one will have absolute
 # References
 
 - Neal Radford, MCMC using Hamiltonian dynamics (p 22)
+
+([[hamiltonian_monte_carlo|Hamiltonian Monte Carlo]] · [[hoffman2011|The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo]] · [[mass_matrix_acts_on_the_correlation_between_position_variables|Mass matrix acts on the correlation between position variables]])
+

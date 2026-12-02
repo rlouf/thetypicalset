@@ -7,9 +7,11 @@ aliases:
 # Samplers
 
 - [[markov_chain_monte_carlo_new|Markov Chain Monte Carlo]]
+- [[hamiltonian_monte_carlo|Hamiltonian Monte Carlo]]
 - [[gibbs_sampling|Gibbs sampling]]
 - [[reversible_jump_mcmc|Reversible-jump MCMC]]
 - [[fearnhead-changepoint-sampling|Exact Bayesian changepoint sampling (Fearnhead)]]
+- [[waste_free_sequential_monte_carlo|Waste-free Sequential Monte Carlo]]
 
 # Priors and building blocks
 

@@ -69,3 +69,6 @@ The bayesian way of handling this situation is to *average* each of the cost fun
 - Dropout as a Bayesian approximation: representing uncertainty in Deep Learning ([ArXiV](https://arxiv.org/abs/1506.02142))
 - Weight Uncertainty in Neural Networks ([ArXiV](https://arxiv.org/abs/1505.05424))
 - "Bayesian Neural Networks" ([David Duvenaud](https://www.cs.toronto.edu/~duvenaud/distill_bayes_net/public/))
+
+([[bayesian_deep_learning|Bayesian Deep Learning]] · [[uncertainty_in_language_model|Uncertainty in language model]] · [[bayesian_statistics|Bayesian statistics]])
+

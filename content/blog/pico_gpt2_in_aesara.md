@@ -59,3 +59,6 @@ def mha(x, c_attn, c_proj, n_head):
     x =
     x = linear(x, *c_proj)
 ```
+
+([[aesara|Aesara]] · [[sequence_generation|Sequence generation]])
+

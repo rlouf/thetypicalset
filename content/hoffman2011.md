@@ -34,3 +34,6 @@ Let $\mathcal{B}$ be the set of states that the integrator traces out during a N
 ## An algorithm that satisfies the constraints
 
 ## A more sophisticated algoritm
+
+([[hamiltonian_monte_carlo|Hamiltonian Monte Carlo]] · [[step_size_for_stable_hamiltonian_trajectories|Step size for stable Hamiltonian trajectories]] · [[mass_matrix_acts_on_the_correlation_between_position_variables|Mass matrix acts on the correlation between position variables]] · [[blackjax|Blackjax]])
+

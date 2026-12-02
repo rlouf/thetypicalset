@@ -165,3 +165,6 @@ def smc(
 ```
 
 First separate vanilly and waste-free SMC:
+
+([[bayesian_statistics|Bayesian statistics]] · [[markov_chain_monte_carlo_new|Markov Chain Monte Carlo]] · [[blackjax|Blackjax]])
+

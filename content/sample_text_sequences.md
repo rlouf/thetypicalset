@@ -12,3 +12,6 @@ Sequence sampling can be seen as a random walk on a graph. Describe this. Many a
 - Multinomial sampling
 - Greedy Search
 - SMC sampling
+
+([[sequence_generation|Sequence generation]] · [[uncertainty_in_language_model|Uncertainty in language model]])
+

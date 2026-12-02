@@ -22,3 +22,6 @@ $$
 
 - Neal Radford, MCMC using Hamiltonian dynamics (p 22)
 - C.H. Bennet, Mass tensor molecular dynamics
+
+([[hamiltonian_monte_carlo|Hamiltonian Monte Carlo]] · [[step_size_for_stable_hamiltonian_trajectories|Step size for stable Hamiltonian trajectories]] · [[hoffman2011|The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo]])
+
