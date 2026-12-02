@@ -12,6 +12,15 @@ body {
 
   & > #quartz-body {
     row-gap: 0 !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    & > .center {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
 
     @media all and ($desktop) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 680px) minmax(0, 1fr) !important;
@@ -45,8 +54,19 @@ body {
     }
 
     & .page-footer {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
       margin-bottom: 0;
       padding-bottom: 0;
+
+      & > .backlinks {
+        margin-bottom: 3rem;
+      }
+    }
+
+    & > .center:not(:has(.page-footer .backlinks)) > .page-footer {
+      padding-top: 2.5rem;
     }
   }
 }
@@ -56,7 +76,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: 100vw;
-  margin-top: 3.5rem;
+  margin-top: auto;
   margin-bottom: 0;
   height: 460px;
   border-top: 1px solid var(--lightgray);
