@@ -1,18 +1,18 @@
 ---
-title: "Stop Staring at Diffs: Quiet CLIs and Co-Driving an Agent's Shell"
+title: "Verbosity Is About Trust"
 date: 2026-12-04
 tags:
   - advent-of-harnesses
 ---
 
 *The Advent of Harnesses — **Part 2 of 7** (Dec 4)*
-*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. **Co-Driving a Shell** · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
+*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. **Verbosity Is About Trust** · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. [What Comes After the Harness?](./what-comes-after-the-harness) · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
 
 ---
 
 Open almost any coding agent in your terminal today and it takes over the screen. It streams every `Read` and `Grep`, scrolls walls of diffs faster than you can actually read them, and interrupts you every ten seconds with `[Allow / Deny]`.
 
-That happens because today's agents put safety in the UI. When an agent runs directly on your laptop with access to `~/.ssh`, environment secrets, and the internet, your eyeballs are the firewall. The TUI has to show you every command and every diff because nothing else is stopping it.
+That verbosity is about trust. Today's agents put safety in the UI: when an agent runs directly on your laptop with access to `~/.ssh`, environment secrets, and the internet, your eyeballs are the firewall. The TUI has to show you every command and every diff because nothing else is stopping it.
 
 In [Part 1](./one-tool-everything-is-a-file), we moved that boundary out of the UI and into a zero-network Linux VM with a Plan 9 namespace. Once the VM is the firewall, the terminal doesn't need to be one.
 
