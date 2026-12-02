@@ -17,6 +17,8 @@ aliases:
 - [[conjugate_distributions|Conjugate distributions]]
 - [[gaussian_scale_mixture|Gaussian scale mixture]]
 - [[polya_gamma_augmentation|Polya-Gamma augmentation]]
+- [[logit_normal_binomial|Logit-Normal Binomial]]
+- [[rasch_model|Rasch model]]
 - [[ranking-is-a-posterior|A ranking is a posterior, not a sorted list]]
 
 # Model zoo

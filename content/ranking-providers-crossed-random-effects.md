@@ -12,13 +12,13 @@ $$
 k_{ed} \sim \operatorname{Binomial}\!\left(n_{ed},\, \operatorname{logistic}(z_{ed})\right)
 $$
 
-where $z_{ed}$ is the log-odds of a broken tool call on endpoint $e$ on day $d$. Daily rates vary roughly $120\times$ more than pure binomial variance allows ($\tau_{\text{day}} \approx 0.8$ on the log-odds), so $z_{ed}$ fluctuates around the endpoint's weekly log-odds level $\eta_e$:
+where $z_{ed}$ is the log-odds of a broken tool call on endpoint $e$ on day $d$. Daily rates vary roughly $120\times$ more than pure binomial variance allows ($\tau_{\text{day}} \approx 0.8$ on the log-odds), so $z_{ed}$ fluctuates around the endpoint's weekly log-odds level $\eta_e$ as a [[logit_normal_binomial|Logit-Normal Binomial]]:
 
 $$
 z_{ed} = \eta_e + \delta_{ed}, \qquad \delta_{ed} \sim \operatorname{Normal}(0, \tau_{\text{day}}^2)
 $$
 
-We then decompose each endpoint's level into a global intercept ($\mu$), a model effect ($a_j$), a provider effect ($b_p$), a `(provider, model)` pair effect ($c_{pj}$), and an endpoint offset within that pair ($u_e$):
+We then decompose each endpoint's level into a global intercept ($\mu$), a model effect ($a_j$), a provider effect ($b_p$), a `(provider, model)` pair effect ($c_{pj}$), and an endpoint offset within that pair ($u_e$) — a hierarchical extension of the [[rasch_model|Rasch model]]:
 
 $$
 \eta_e = \mu + a_{j(e)} + b_{p(e)} + c_{(p,j)(e)} + u_e
