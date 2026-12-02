@@ -18,7 +18,7 @@ $$
 z_{ed} = \eta_e + \delta_{ed}, \qquad \delta_{ed} \sim \operatorname{Normal}(0, \tau_{\text{day}}^2)
 $$
 
-We then decompose each endpoint's level into a global intercept, a model effect, a provider effect, a `(provider, model)` pair effect, and an endpoint offset within that pair:
+We then decompose each endpoint's level into a global intercept ($\mu$), a model effect ($a_j$), a provider effect ($b_p$), a `(provider, model)` pair effect ($c_{pj}$), and an endpoint offset within that pair ($u_e$):
 
 $$
 \eta_e = \mu + a_{j(e)} + b_{p(e)} + c_{(p,j)(e)} + u_e
@@ -35,7 +35,7 @@ $$
 
 The pair effect $c_{pj}$ absorbs deployment-specific bugs (a broken parser or chat template on one model) so they do not drag down $b_p$, and $u_e$ separates serving tiers and quantizations within the same pair.
 
-For the scale parameters we use $\tau_\bullet \sim \operatorname{HalfCauchy}(1)$ rather than $\operatorname{InverseGamma}(1, 1)$, which repels small variance components like $\tau_{\text{endpoint}}$ away from zero (see [[prior_choice|Prior choice]]). For the degrees of freedom we use the Juárez & Steel (2010) prior $\nu_a, \nu_b \sim \operatorname{Gamma}(2, 0.1)$ truncated to $\nu \ge 3$ so every Student-$t$ component keeps a finite variance; otherwise zero-failure providers with millions of calls can drift arbitrarily far into an infinite-variance tail.
+For the scale parameters we use a [[half_cauchy_distribution|Half-Cauchy]] prior $\tau_\bullet \sim \operatorname{HalfCauchy}(1)$ rather than an [[inverse_gamma_distribution|Inverse-Gamma]] $\operatorname{InverseGamma}(1, 1)$, which repels small variance components like $\tau_{\text{endpoint}}$ away from zero (see [[prior_choice|Prior choice]]). For the degrees of freedom we use the Juárez & Steel (2010) [[gamma_distribution|Gamma]] prior $\nu_a, \nu_b \sim \operatorname{Gamma}(2, 0.1)$ truncated to $\nu \ge 3$ so every Student-$t$ component keeps a finite variance; otherwise zero-failure providers with millions of calls can drift arbitrarily far into an infinite-variance tail.
 
 # Sampling
 

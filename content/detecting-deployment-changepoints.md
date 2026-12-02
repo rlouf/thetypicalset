@@ -6,7 +6,7 @@ The [[ranking-providers-crossed-random-effects|weekly provider ranking]] treats 
 
 # Model
 
-For deployment $c$ (a provider's pooled endpoints on one model) on day $t \in \{1, \dots, T\}$, we observe $k_{ct}$ broken tool calls out of $n_{ct}$ requests:
+For deployment $c$ (a provider's pooled endpoints on one model) on day $t \in \{1, \dots, T\}$, we observe $k_{ct}$ broken tool calls out of $n_{ct}$ requests, modeled with a [[binomial_distribution|Binomial]] likelihood around a regime level ($\theta_{c, r(c,t)}$) plus a daily deviation ($\delta_{ct}$):
 
 $$
 \begin{aligned}
@@ -15,7 +15,7 @@ y_{ct} &= \theta_{c, r(c,t)} + \delta_{ct}
 \end{aligned}
 $$
 
-A single-day incident or a burst from one caller should show up as a bad day rather than a regime change, so daily deviations follow a heavy-tailed [[student_t_distribution|Student-t]] distribution with a per-deployment variance pooled across deployments:
+A single-day incident or a burst from one caller should show up as a bad day rather than a regime change, so daily deviations follow a heavy-tailed [[student_t_distribution|Student-t]] distribution with a per-deployment [[inverse_gamma_distribution|Inverse-Gamma]] variance pooled through a [[gamma_distribution|Gamma]] hyperprior:
 
 $$
 \delta_{ct} \sim t_\nu(0, \sigma_c^2), \qquad \sigma_c^2 \sim \operatorname{InverseGamma}(2, b), \qquad b \sim \operatorname{Gamma}(1, 1)
@@ -23,7 +23,7 @@ $$
 
 Sharing one $\sigma^2$ across all deployments would miss real shifts on steady deployments (which vary within $10\%$) and invent shifts on noisy ones (which swing by $2\times$). Pooling through $b$ shrinks short histories toward the population without flattening genuine differences. Around the fitted regime levels, lag-1 residual autocorrelation drops from $+0.30$ to $+0.04$, so we keep days conditionally independent within a regime.
 
-Each deployment's days are partitioned into contiguous regimes $r(c, t)$ lasting at least $L = 3$ days. Left unconstrained, a single day at $50\times$ the usual error rate can be read either as a Student-$t$ outlier or as a one-day regime, and the sampler swaps slowly between the two. After day $L$, a regime ends before the next day with probability $\pi \sim \operatorname{Beta}(1, 9)$, and every new regime draws a fresh level independently from the population prior:
+Each deployment's days are partitioned into contiguous regimes $r(c, t)$ lasting at least $L = 3$ days. Left unconstrained, a single day at $50\times$ the usual error rate can be read either as a Student-$t$ outlier or as a one-day regime, and the sampler swaps slowly between the two. After day $L$, a regime ends before the next day with a [[beta_distribution|Beta]]-distributed probability $\pi \sim \operatorname{Beta}(1, 9)$, and every new regime draws a fresh level independently from a [[normal_distribution|Normal]] population prior:
 
 $$
 \theta_{c, r} \sim \operatorname{Normal}(\mu_0, \tau^2), \qquad \tau^2 \sim \operatorname{InverseGamma}(1, 1)
