@@ -51,7 +51,7 @@ X &\sim \operatorname{Poisson}(\Lambda)\\
 \end{aligned}
 $$
 
-Then we can show that the distribution of $X$ is a negative binomial with $r = \alpha$ and $p = 1 / (1 + \beta)$, so that the mean and variance follow:
+Then we can show that (in the shape-rate parameterization of [[gamma_distribution|Gamma]], with mean $\alpha / \beta$) the distribution of $X$ is a negative binomial with $r = \alpha$ and $p = \beta / (\beta + 1)$, so that the mean and variance follow:
 
 $$
 \sigma^{2} = \mu + \frac{1}{\alpha}\, \mu^{2}
