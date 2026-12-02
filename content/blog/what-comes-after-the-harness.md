@@ -6,7 +6,7 @@ tags:
 ---
 
 *The Advent of Harnesses — **Part 7 of 7** (Dec 22)*
-*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Co-Driving a Shell](./stop-staring-at-diffs) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. **What Comes After the Harness?** · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
+*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Verbosity Is About Trust](./verbosity-is-about-trust) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. [Context as Virtual Memory](./context-as-virtual-memory) · 5. [An Agent Is a Session](./an-agent-is-a-session) · 6. [Self-Evolving Agents](./self-evolving-agents-without-vibes) · 7. **What Comes After the Harness?** · Bonus: [Formal Verification](./formally-verifying-an-agent-runtime)*
 
 ---
 
@@ -125,7 +125,7 @@ Plan 9 offered a different model for how humans and programs can share a live wo
 1. **Every line of text is executable.** There was no wall between "document," "UI," and "shell." Middle-clicking any word, command, or pipeline anywhere in any window executed it in place; right-clicking opened or plumbed it.
 2. **The editor itself was a 9P fileserver (`/mnt/acme/<winid>/{body, tag, ctl, event, addr}`).** Because any external program could read what the human was looking at, subscribe to `event`, and write straight into a window over 9P, Acme never needed Emacs Lisp, Vimscript, or a plugin SDK. You extended the workspace in *any* language by reading and writing files.
 
-Now combine [Part 1's "One Door" 9P runtime](./one-tool-everything-is-a-file) and [Part 2's co-driven shell](./stop-staring-at-diffs) with Acme's file-backed canvas:
+Now combine [Part 1's "One Door" 9P runtime](./one-tool-everything-is-a-file) and [Part 2's co-driven shell](./verbosity-is-about-trust) with Acme's file-backed canvas:
 
 ```text
 /mnt/workspace/
