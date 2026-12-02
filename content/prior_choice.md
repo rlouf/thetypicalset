@@ -102,3 +102,24 @@ def logpdf_reparam(x, mu, alpha, phi):
         + logpow(phi, alpha - 1)
     )
 ```
+
+# Hierarchical scale parameters
+
+Putting a weakly informative $\operatorname{InverseGamma}(\epsilon, \epsilon)$ prior on a variance component $\tau^2$ is a classic trap: the [[inverse_gamma_distribution|Inverse-Gamma]] density vanishes exponentially fast at $0$, so it actively repels small scale parameters away from zero. In hierarchical models where a variance component may genuinely be tiny (such as within-pair endpoint variation in [[ranking-providers-crossed-random-effects|provider ranking]]), $\operatorname{InverseGamma}(1, 1)$ inflates near-zero scales.
+
+A [[half_cauchy_distribution|Half-Cauchy]] prior $\tau \sim \operatorname{HalfCauchy}(A)$ puts finite, nonzero density at $\tau = 0$ while retaining heavy tails for large scales (Gelman 2006). Through the Huang & Wand (2013) scale-mixture representation:
+
+$$
+\tau^2 \mid \xi \sim \operatorname{InverseGamma}\!\left(\tfrac{1}{2},\, \xi^{-1}\right), \qquad \xi \sim \operatorname{InverseGamma}\!\left(\tfrac{1}{2},\, A^{-2}\right)
+$$
+
+it stays fully conjugate inside a [[gibbs_sampling|Gibbs sampler]] without repelling small scales from zero.
+
+# Student-t degrees of freedom
+
+When placing a [[student_t_distribution|Student-t]] prior $a_j \sim t_\nu(0, \tau^2)$ on hierarchical effects (represented as a [[gaussian_scale_mixture|Normal-Gamma scale mixture]]), Juárez & Steel (2010) recommend $\nu \sim \operatorname{Gamma}(2, 0.1)$: it peaks around $\nu = 10$ and gives meaningful mass to both heavy-tailed ($\nu \approx 4$) and near-Normal ($\nu > 30$) regimes.
+
+In Binomial-logit models with zero-failure groups (e.g. $0$ failures in millions of calls), allowing $\nu \le 2$ is dangerous because the Student-$t$ variance becomes infinite and one-sided observations can drift arbitrarily far into the tail. Restricting the prior to $\nu \ge 3$ preserves finite variance while keeping heavy tails. When sampling $\nu$ on a non-uniform discrete grid (such as $\{3, 4, 5, 7, 10, 15, 25, 50, 100\}$), weight each grid point by its exact [[gamma_distribution|Gamma]] Voronoi cell mass rather than raw point density so log-spaced grids do not distort the prior.
+
+([[bayesian_statistics|Bayesian statistics]] · [[half_cauchy_distribution|Half-Cauchy distribution]] · [[inverse_gamma_distribution|Inverse-gamma distribution]] · [[student_t_distribution|Student t distribution]] · [[ranking-providers-crossed-random-effects|Ranking inference providers with a crossed random-effects model]])
+
