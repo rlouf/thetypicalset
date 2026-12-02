@@ -6,7 +6,7 @@ The [[ranking-providers-crossed-random-effects|weekly provider ranking]] treats 
 
 # Model
 
-For deployment $c$ (a provider's pooled endpoints on one model) on day $t \in \{1, \dots, T\}$, we observe $k_{ct}$ broken tool calls out of $n_{ct}$ requests, modeled with a [[binomial_distribution|Binomial]] likelihood around a regime level ($\theta_{c, r(c,t)}$) plus a daily deviation ($\delta_{ct}$):
+For deployment $c$ (a provider's pooled endpoints on one model) on day $t \in \{1, \dots, T\}$, we observe $k_{ct}$ broken tool calls out of $n_{ct}$ requests. Letting $y_{ct}$ be the daily log-odds of a broken tool call, we model the counts with a [[binomial_distribution|Binomial]] likelihood and decompose $y_{ct}$ into a regime level ($\theta_{c, r(c,t)}$) plus a daily deviation ($\delta_{ct}$):
 
 $$
 \begin{aligned}

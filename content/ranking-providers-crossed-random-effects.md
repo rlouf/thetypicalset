@@ -12,7 +12,7 @@ $$
 k_{ed} \sim \operatorname{Binomial}\!\left(n_{ed},\, \operatorname{logistic}(z_{ed})\right)
 $$
 
-Daily rates vary roughly $120\times$ more than pure binomial variance allows ($\tau_{\text{day}} \approx 0.8$ on the log-odds), so each day gets its own deviation around the endpoint's weekly level $\eta_e$:
+where $z_{ed}$ is the log-odds of a broken tool call on endpoint $e$ on day $d$. Daily rates vary roughly $120\times$ more than pure binomial variance allows ($\tau_{\text{day}} \approx 0.8$ on the log-odds), so $z_{ed}$ fluctuates around the endpoint's weekly log-odds level $\eta_e$:
 
 $$
 z_{ed} = \eta_e + \delta_{ed}, \qquad \delta_{ed} \sim \operatorname{Normal}(0, \tau_{\text{day}}^2)
