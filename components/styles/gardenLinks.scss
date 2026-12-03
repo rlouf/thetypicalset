@@ -1,0 +1,48 @@
+@use "../../styles/variables.scss" as *;
+
+.garden-links {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  margin-bottom: 3rem;
+
+  &.has-both {
+    @media all and not ($mobile) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 2.5rem;
+    }
+  }
+
+  h3 {
+    font-size: 1.4rem;
+    margin: 0 0 0.75rem 0;
+  }
+}
+
+.garden-link-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+
+  li {
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  a,
+  a.internal {
+    background-color: transparent;
+    padding: 0;
+    font-weight: 400;
+  }
+}
+
+.nearby-via {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--tertiary);
+  margin-top: 0.1rem;
+}

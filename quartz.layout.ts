@@ -3,9 +3,9 @@ import * as Component from "./quartz/components"
 
 export const sharedPageComponents: SharedLayout = {
   head: Component.Head(),
-  header: [],
+  header: [Component.TopNav()],
   afterBody: [
-    Component.Backlinks(),
+    Component.GardenLinks(),
     Component.TrailMap(),
   ],
   footer: Component.Footer({ links: {} }),
@@ -14,7 +14,7 @@ export const sharedPageComponents: SharedLayout = {
 export const defaultContentPageLayout: PageLayout = {
   beforeBody: [
     Component.ArticleTitle(),
-    Component.ContentMeta(),
+    Component.GardenMeta(),
     Component.TagList(),
   ],
   left: [],
@@ -22,7 +22,7 @@ export const defaultContentPageLayout: PageLayout = {
 }
 
 export const defaultListPageLayout: PageLayout = {
-  beforeBody: [Component.ArticleTitle(), Component.ContentMeta()],
+  beforeBody: [Component.ArticleTitle(), Component.GardenMeta()],
   left: [],
   right: [],
 }
