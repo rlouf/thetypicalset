@@ -129,8 +129,11 @@ body {
   stroke-linejoin: round;
 }
 
+.visited-label {
+  opacity: var(--label-opacity, 0);
+}
+
 .trail-node:hover .node-label,
-.visited-label,
 .current-label {
   opacity: 1;
 }
@@ -155,14 +158,19 @@ body {
 .trail-edges line {
   stroke: #c0392b;
   stroke-width: 2.5;
-  opacity: 0.95;
+  opacity: 0.9;
 }
 
 .visited-nodes circle.dot {
   fill: #e74c3c;
   stroke: #c0392b;
   stroke-width: 1.5;
-  opacity: 0.95;
+  opacity: var(--dot-opacity, 0.9);
+  transition: opacity 0.15s ease;
+}
+
+.visited-nodes .trail-node:hover circle.dot {
+  opacity: 1;
 }
 
 .current-node circle {

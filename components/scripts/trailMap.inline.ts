@@ -13,6 +13,12 @@ import {
 const TRAIL_KEY = "garden-trail"
 const LAYOUT_KEY = "garden-layout-v4"
 const MIN_STUB_CHARS = 25
+const MAX_TRAIL_STEPS = 5
+const EDGE_OPACITIES = [0.9, 0.62, 0.38, 0.2, 0.1]
+const EDGE_WIDTHS = [2.5, 2.1, 1.8, 1.5, 1.25]
+const NODE_OPACITIES = [0.9, 0.65, 0.42, 0.24, 0.12]
+const NODE_RADII = [4.5, 4.2, 3.9, 3.6, 3.3]
+const LABEL_OPACITIES = [0.85, 0.45, 0, 0, 0]
 
 interface NodePos {
   x: number
@@ -319,38 +325,49 @@ function renderTrail(
   svg.querySelector(".visited-nodes")?.remove()
   svg.querySelector(".current-node")?.remove()
 
+  const visibleTrail = trail.slice(-(MAX_TRAIL_STEPS + 1))
+
   // Trail edges (all except the newest when animating)
-  const totalSteps = trail.length - 1
+  const totalSteps = visibleTrail.length - 1
   if (totalSteps > 0) {
     const trailEdges = document.createElementNS(ns, "g")
     trailEdges.classList.add("trail-edges")
     const edgeCount = animate ? totalSteps - 1 : totalSteps
     for (let i = 0; i < edgeCount; i++) {
-      const from = positions[trail[i]]
-      const to = positions[trail[i + 1]]
+      const from = positions[visibleTrail[i]]
+      const to = positions[visibleTrail[i + 1]]
       if (!from || !to) continue
       const line = document.createElementNS(ns, "line")
       line.setAttribute("x1", String(from.x))
       line.setAttribute("y1", String(from.y))
       line.setAttribute("x2", String(to.x))
       line.setAttribute("y2", String(to.y))
-      const recency = i / totalSteps
-      const opacity = 0.35 + recency * 0.55
-      line.style.opacity = String(opacity)
+      const stepsAgo = totalSteps - 1 - i
+      line.style.opacity = String(EDGE_OPACITIES[stepsAgo] ?? 0.1)
+      line.style.strokeWidth = String(EDGE_WIDTHS[stepsAgo] ?? 1.25)
       trailEdges.appendChild(line)
     }
     svg.appendChild(trailEdges)
   }
 
-  // Visited nodes
+  // Visited nodes (deduplicated to most recent visit, excluding current)
+  const latestVisitedIndex = new Map<string, number>()
+  for (let i = 0; i < visibleTrail.length - 1; i++) {
+    if (visibleTrail[i] !== currentSlug) {
+      latestVisitedIndex.set(visibleTrail[i], i)
+    }
+  }
+
   const visited = document.createElementNS(ns, "g")
   visited.classList.add("visited-nodes")
-  for (let i = 0; i < trail.length - 1; i++) {
-    const pos = positions[trail[i]]
+  for (const [visitedSlug, i] of latestVisitedIndex) {
+    const pos = positions[visitedSlug]
     if (!pos) continue
+    const stepsAgo = visibleTrail.length - 1 - i
+    const ageIdx = Math.min(stepsAgo - 1, NODE_OPACITIES.length - 1)
     const g = document.createElementNS(ns, "g")
     g.classList.add("trail-node")
-    g.setAttribute("data-slug", trail[i])
+    g.setAttribute("data-slug", visitedSlug)
     const hit = document.createElementNS(ns, "circle")
     hit.classList.add("hit-target")
     hit.setAttribute("cx", String(pos.x))
@@ -360,12 +377,11 @@ function renderTrail(
     c.classList.add("dot")
     c.setAttribute("cx", String(pos.x))
     c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "4.5")
-    const recency = i / totalSteps
-    const opacity = 0.55 + recency * 0.45
-    c.style.opacity = String(opacity)
-    const label = createLabel(ns, pos, trail[i], 9, 3.5, ["visited-label"])
-    addTitle(g, ns, trail[i])
+    c.setAttribute("r", String(NODE_RADII[ageIdx]))
+    c.style.setProperty("--dot-opacity", String(NODE_OPACITIES[ageIdx]))
+    const label = createLabel(ns, pos, visitedSlug, 9, 3.5, ["visited-label"])
+    label.style.setProperty("--label-opacity", String(LABEL_OPACITIES[ageIdx] ?? 0))
+    addTitle(g, ns, visitedSlug)
     g.appendChild(hit)
     g.appendChild(c)
     g.appendChild(label)
@@ -375,8 +391,8 @@ function renderTrail(
 
   const curPos = positions[currentSlug]
 
-  if (animate && trail.length >= 2) {
-    const from = positions[trail[trail.length - 2]]
+  if (animate && visibleTrail.length >= 2) {
+    const from = positions[visibleTrail[visibleTrail.length - 2]]
     if (from && curPos) {
       animateEdgeAndNode(svg, ns, from, curPos, currentSlug)
       return
@@ -597,7 +613,7 @@ document.addEventListener("nav", async () => {
     }
   } else if (backtracking) {
     trail = getTrail()
-    const idx = trail.indexOf(slug)
+    const idx = trail.lastIndexOf(slug)
     if (idx !== -1) {
       trail.length = idx + 1
     } else {
@@ -611,6 +627,10 @@ document.addEventListener("nav", async () => {
       trail.push(slug)
       animate = true
     }
+  }
+
+  if (trail.length > MAX_TRAIL_STEPS + 1) {
+    trail = trail.slice(-(MAX_TRAIL_STEPS + 1))
   }
 
   saveTrail(trail)
