@@ -5,7 +5,7 @@ tags:
   - advent-of-harnesses
 ---
 
-*The Advent of Harnesses — **Part 1 of 7** (Dec 1)*
+*The Advent of Harnesses — **Part 1 of 7** (Dec 1) · Next: [[blog/verbosity-is-about-trust|Verbosity Is About Trust]]*
 
 [[every-os-is-shaped-by-its-user|Every operating system was shaped by its user]]. Unix was built for programmers on teletypes, so it gave them text streams, pipes, and tiny composable tools. macOS and Windows were built for humans with mice, so they gave us windows, menus, and click-through dialogs.
 
@@ -276,7 +276,7 @@ Looking back at the whole stack side-by-side, almost every "feature" of `ansi` t
 
 No one will be surprised that you can do plenty with `bash`. Other harnesses have taken that path. But I was surprised by what happened to the harness itself: once you treat an agent as a native citizen of Plan 9 and use a virtual filesystem as the single boundary, tool discovery, MCP output filtering, subagent orchestration, secret isolation, and remote mounting all collapse into one small abstraction.
 
-Part 2 will be a tad lighter. We will look at what happens to the human interface once safety lives at that zero-network VM boundary.
+[[blog/verbosity-is-about-trust|Part 2: Verbosity Is About Trust]] is a tad lighter. We look at what happens to the human interface once safety lives at that zero-network VM boundary.
 
 ---
 
