@@ -11,6 +11,8 @@ tags:
 
 Now we have a new kind of user. An LLM lives natively in text, has [[prompt-context-is-conditioning-set|finite working RAM]], never touches a mouse, and chokes on UI chrome and schema bloat. Building an OS where the LLM is the user means re-bending the core operating-system primitives around those constraints. That is the thread running through **The Advent of Harnesses**, a seven-part engineering notebook drawn from building [`ansi`](https://github.com/rlouf/ansi) in Rust. Today we're starting with tools!
 
+*Note: this post describes [`ansi` v0.1.0](https://github.com/rlouf/ansi/tree/v0.1.0). The interface has changed since, though the harness is still built on 9P.*
+
 ---
 
 Coding agent harnesses have split into two camps.
@@ -45,7 +47,7 @@ So when I started building [`ansi`](https://github.com/rlouf/ansi), an experimen
 
 > **Give the model literally one tool: `bash`. Make everything else in the runtime a Plan 9 (`9P2000.L`) virtual filesystem.**
 
-I just wanted to run an experiment: in a simple `bash`-only world, how much of a modern agent harness collapses into one small primitive? The idea of a bash-only agent is hardly new, and I have seen the idea of Plan 9 for agents floating around, but to my knowledge this is the first attempt at trying to bring this all the way to its logical conclusion.
+I just wanted to run an experiment: in a simple `bash`-only world, how much of a modern agent harness collapses into one small primitive? Neither piece is unique on its own — bash-only agents are not new, and [`alan9`](https://github.com/thinksmart-systems/alan) also takes the Plan 9 thesis (*"Everything is a file. Even an agent."*) all the way. With `ansi`, I wanted to see what happens when you wire those ideas together through real `9P2000.L` inside a zero-network VM.
 
 ---
 
@@ -106,9 +108,9 @@ Once that `/` tree is mounted, Plan 9's three bets start knocking down modern ha
 
 ---
 
-## I - Synthetic Files Collapse Tool, Subagent, and IPC Sprawl
+## I - Synthetic Files Collapse Tool and Subagent Sprawl
 
-The first bet of Plan 9 is that a service shouldn't invent a custom RPC surface when a directory of synthetic files will do. In `ansi`, that one idea absorbs three separate subsystems that most harnesses build from scratch: MCP tools, subagent orchestration, and frontend IPC.
+The first bet of Plan 9 is that a service shouldn't invent a custom RPC surface when a directory of synthetic files will do. In `ansi`, that one idea absorbs two major subsystems that most harnesses build from scratch: MCP tools and subagent orchestration.
 
 ### 1. Taming MCP Token Bloat With Files (`/tools/`)
 
@@ -162,6 +164,8 @@ call wait "$inv" -o /tmp/search.json
 
 If `call wait` is interrupted with `Ctrl-C`, it stops waiting locally without cancelling the remote work and retrying with the same `--key` and input recovers the exact same invocation instead of double-executing.
 
+OpenAI's [`mcpfs`](https://github.com/openai/mcpfs) follows a similar instinct for MCP specifically, mounting servers over FUSE or `virtio-fs` as a read-only tree of files and executable tool scripts.
+
 ### 2. Subagent Delegation Without a Delegation Tool (`/agents/`)
 
 Once external APIs are just directories with `call`, `status`, and `result`, a natural question follows: **why should delegating to another agent require four new tools (`spawn_agent`, `check_agent`, `wait_agent`, `cancel_agent`) and a bespoke polling state machine?**
@@ -213,35 +217,17 @@ Notice that we didn't need:
 
 ![[blog/img/advent-01b-waiting-is-cat.mp4]]
 
-### 3. "One Door"
-
-Originally, `ansi` had *two* protocols:
-
-1. `9P` for the model inside the VM.
-2. A custom JSON-over-Unix-socket RPC protocol (`ipc-v0`) for the CLI (`ansi attach`, `ansi ls`, `ansi status`, `ansi stop`) to talk to the background runtime daemon.
-
-Halfway through building it, the Plan 9 logic caught up with me: **why were we maintaining a second protocol to observe and steer the exact same session directories?**
-
-So we deleted `ipc-v0`. Now there is only one door:
-
-* The model inside the VM opens `/agents/self/ctl` and writes a line.
-* `ansi attach` opens the runtime socket, attaches by session ID, writes a prompt to `ctl`, and parks a read on `events` starting at the cursor it last saw.
-* `ansi status` and `ansi stop` attach at the trusted root, read `status`, and write `{"op":"shutdown"}` to `ctl`.
-* Even a human's local shell holding a plugin lease attaches to the private socket using the lease token as its actor name and runs the exact same `call` script against `/tools/...`.
-
-There is no pub/sub subscription handshake to race, no missed-event gap between snapshot and stream (reading `events` at cursor `N` streams everything after `N` and parks at EOF — [[stream-as-transaction-log|the stream is the transaction log]]), and any client in any language that can pack little-endian integers can drive the runtime.
-
-![[blog/img/advent-01d-one-door-9p.mp4]]
-
 ---
 
-## II - Private Namespaces Replace Permission Modals
+## II - Private Namespaces Replace Runtime Permission Checks
 
-Handing an LLM `bash` on your laptop is normally a security nightmare, which is why most harnesses trap you between clicking `[Allow / Deny]` forty times a session or giving up with `--dangerously-skip-permissions`.
+Handing an LLM `bash` on your laptop is normally a security nightmare. Early harnesses forced an awkward choice between clicking `[Allow / Deny]` forty times a session and giving up with `--dangerously-skip-permissions`. Modern harnesses try to escape that trap with command allowlists and agentic auto-approval classifiers that inspect each shell invocation before it runs.
 
-Plan 9's second bet, **per-process private namespaces** paired with **`factotum`-style secret isolation**, turns security from [[safety-lives-in-the-namespace|an interactive dialog into a structural property of the filesystem]].
+Those classifiers cut down approval fatigue, but they are still probabilistic gatekeepers sitting in front of a privileged host namespace. You are asking a second model to predict from a shell command whether it might touch `~/.ssh`, read an API key from the environment, or exfiltrate data over the network. A false positive bounces back to a modal; a single false negative or prompt injection leaks real credentials.
 
-In Plan 9, `factotum` held your passwords and keys in a separate process so applications never saw raw secrets in memory. In `ansi`, the host plays that role: the VM has no network interface and no host credentials, so the 9P socket over `vsock` is the *only* bridge out of the sandbox. OAuth tokens and API keys never enter the guest; the agent only ever sees the specific `/tools/` endpoints its policy grants.
+Plan 9's second bet, **per-process private namespaces** paired with **`factotum`-style secret isolation**, turns security from [[safety-lives-in-the-namespace|a per-command judgment call into a structural property of the filesystem]].
+
+In Plan 9, `factotum` held your passwords and keys in a separate process so applications never saw raw secrets in memory. In `ansi`, the host plays that role: the VM has no network interface and no host credentials, so the 9P socket over `vsock` is the *only* bridge out of the sandbox. OAuth tokens and API keys never enter the guest; the agent only ever sees the specific `/tools/` endpoints its policy grants. You don't need a human or a classifier to guess whether a command is trying to steal a secret or phone home when neither the secret nor the network exists in its namespace.
 
 There is still one issue: when Session A and Session B share a single Linux VM for speed, how do you keep Session A from snooping on Session B's files, tools, or children?
 
@@ -271,7 +257,7 @@ Every credential stays pinned to the host that owns each service, and the model'
 
 9P is obviously not the solution to everything. Here's where *"one tool, everything is a file"* showed its limits in practice:
 
-1. **Filtered queries don't fit directories.** You can represent `journal/events/<id>` as a file and `journal/stream` as a tailing file, but a directory tree cannot naturally express *"give me the last 20 events for session X matching type Y."* So `ansi` kept one escape hatch at the trusted root: `journal/query`, a control file that accepts a JSON filter line and streams matching events back on the same open handle.
+1. **Filtered queries don't fit directories.** You can represent `journal/events/<id>` as a file and `journal/stream` as a tailing file, but a directory tree cannot naturally express *"give me the last 20 events for session X matching type Y."* So `ansi` kept one escape hatch: `journal/query`, a control file that accepts a JSON filter line and streams matching events back on the same open handle.
 2. **Immediate file writes vs. transactional intent.** When an event-driven agent writes a downstream event to `/events/publish`, the syscall returns `0` immediately, so it *looks* like the event fired. In reality, it only staged a proposal in memory that commits atomically if both the turn and workspace landing succeed (more on that in Part 5). Control files blur "this happened" and "this is staged to happen" unless the `help` text and `/events/pending` make it unmistakable.
 3. **Raw 9P control files are ergonomic for machines, verbose for models.** Typing `exec 3<> ...; printf ... >&3; cat <&3` repeatedly wastes tokens and invites Bash quoting mistakes. That's why thin, stateless shell wrappers like `call` (and `context` in Part 4) still earn their keep on top of the pure 9P layer.
 4. **The RL-training trade-off (`bash` vs. native `edit`).** Frontier coding models are heavily RL-trained on structured `read`/`edit`/`grep` tool schemas, so forcing *all* file edits through `bash` (`sed`, `python3`, heredocs) trades a bit of RL-tuned edit ergonomics for zero schema bloat, universal Unix composability, and rock-solid KV cache stability. However, (1) more recent models seem to naturally use heredocs and python to edit files (2) models are extensively trained on Unix pipelines (`rg`, `jq`, `git`, `ast-grep`), so the gap is narrower than you'd expect. Thin shell helpers close most of the rest.
@@ -284,11 +270,11 @@ Looking back at the whole stack side-by-side, almost every "feature" of `ansi` t
 
 | Plan 9 Principle | Modern Harness Problem | What Collapsed in `ansi` |
 | :---- | :---- | :---- |
-| **Synthetic files over `9P`** | Tool/MCP bloat, giant API blobs, subagent polling, duplicate CLI/daemon IPC. | **One tool (`bash`).** `/tools/` + `jq` keeps 180 KB on disk; `/agents/` makes waiting `cat`; `ipc-v0` deleted. |
-| **Private namespaces (`factotum`)** | Per-command `[Allow / Deny]` modals vs. `--dangerously-skip-permissions`. | Zero-network VM + host-only secrets + non-listable 9P root (`p-<uuid>` capability mount). |
+| **Synthetic files over `9P`** | Tool/MCP bloat, giant API blobs, subagent polling and orchestration tools. | **One tool (`bash`).** `/tools/` + `jq` keeps 180 KB on disk; `/agents/` makes waiting `cat`. |
+| **Private namespaces (`factotum`)** | Per-command `[Allow / Deny]` modals, auto-approval classifiers, or `--dangerously-skip-permissions`. | Zero-network VM + host-only secrets + non-listable 9P root (`p-<uuid>` capability mount). |
 | **Location transparency (`import`)** | Brittle SDKs, sandbox firewall holes, and credential sprawl across machines. | Remote SaaS, GPU boxes, or cloud agents mount into `/` over 9P with zero new model tools. |
 
-No one will be surprised that you can do plenty with `bash`. Other harnesses have taken that path. But I was surprised by what happened to the harness itself: once you treat an agent as a native citizen of Plan 9 and use a virtual filesystem as the single boundary, tool discovery, MCP output filtering, subagent orchestration, secret isolation, remote mounting, and frontend IPC all collapse into one small abstraction.
+No one will be surprised that you can do plenty with `bash`. Other harnesses have taken that path. But I was surprised by what happened to the harness itself: once you treat an agent as a native citizen of Plan 9 and use a virtual filesystem as the single boundary, tool discovery, MCP output filtering, subagent orchestration, secret isolation, and remote mounting all collapse into one small abstraction.
 
 Part 2 will be a tad lighter. We will look at what happens to the human interface once safety lives at that zero-network VM boundary.
 
