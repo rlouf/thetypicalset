@@ -32,7 +32,9 @@ For auto-regressive models:
 
 $$
 p(\boldsymbol{s}|x) = \sum_i \log p(s_i | s_{<i})
-$$ Some people use the geometric mean of the token-probability:
+$$
+
+Some people use the geometric mean of the token-probability:
 
 $$
 p(\boldsymbol{s}|x) = \frac{1}{N} \sum_i \log p(s_i | s_{<i})
@@ -51,3 +53,6 @@ SE(x) \approx - \frac{1}{|C|} \sum_{i=1}^{|C|} \log P(C_i|x)
 $$
 
 Following (Malinin & Gales 2021), except these authors normalize by the length $L$ of the sequence. See (Cover & Thomas Chapter on entropy rates to understand what we're dealing with)
+
+([[bayesian_statistics|Bayesian statistics]] · [[prompt-context-is-conditioning-set|A language model's context is a conditioning set, not RAM]])
+

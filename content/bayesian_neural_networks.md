@@ -10,11 +10,12 @@ This answer is a little longer than I originally expected, but I hope it is clea
 
 It is important to define exactly what it is we are trying to compute, so I am going to briefly go over the difference between bayesian neural nets and others. We train classifiers because we are interested in the probability that an item indexed by $i$ belongs to a category $c$ given a model and a dataset on which we have "trained" the model:
 
-```
-\begin{align*}
+$$
+\begin{aligned}
 P\left(\hat{y}_i = c | \mathcal{D}\right) = \int P(\hat{y}_i=c|\theta) P(\theta|\mathcal{D})\; \mathrm{d}\theta
-\end{align*}
-```
+\end{aligned}
+$$
+
 Where $\theta$ is a vector that contains the model's weights, $\mathcal{D} = \left\{x_i, y_i \right\}$ the training data. We can interpret the *predictive distribution* as the expection of the likelihood for a single network $P(\hat{y}_i=c|\theta)$ under the *posterior distribution* $P(\theta|\mathcal{D})$. The predictive distribution can therefore be interpreted as an ensemble of neural networks.
 
 In practice, inference for Bayesian Neural Networks consists in drawing samples from the posterior distribution $P(\theta|\mathcal{D})$ to be able to approximate $P\left(\hat{y}_i = c | \mathcal{D}\right)$. Therefore in finding many networks (values of the parameters) that can plausibly explain the observations in $\mathcal{D}$. Inference for non-Bayesian neural networks consists in finding the network (with weights $\theta^*$) that minimizes a given loss function. Hence non-bayesian NNs are more prone to overfitting on the training data.
@@ -68,3 +69,6 @@ The bayesian way of handling this situation is to *average* each of the cost fun
 - Dropout as a Bayesian approximation: representing uncertainty in Deep Learning ([ArXiV](https://arxiv.org/abs/1506.02142))
 - Weight Uncertainty in Neural Networks ([ArXiV](https://arxiv.org/abs/1505.05424))
 - "Bayesian Neural Networks" ([David Duvenaud](https://www.cs.toronto.edu/~duvenaud/distill_bayes_net/public/))
+
+([[bayesian_deep_learning|Bayesian Deep Learning]] · [[uncertainty_in_language_model|Uncertainty in language model]] · [[bayesian_statistics|Bayesian statistics]])
+

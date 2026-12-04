@@ -13,8 +13,7 @@ Link to $AR(n)$ processes and stochastic differential equations.
 
 Exponential autocorrelation:
 
-```latex
-\begin{equation}
- \mathbf{R} (\tau) = \sigma^{2}\, \exp \left( - \beta |\tau| \right)
-\end{equation}
-```
+$$
+\mathbf{R} (\tau) = \sigma^{2}\, \exp \left( - \beta |\tau| \right)
+$$
+

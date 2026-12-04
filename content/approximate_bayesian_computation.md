@@ -5,7 +5,6 @@ aliases:
   - 0eefdc2c-544a-47b7-8e3b-05a3c196d2b3
 ---
 
-
 Algorithm based on that intuition from Rubin (?) that drawing samples from the posterior distribution was equivalent to simulate data from the prior predictive distribution and accept or reject the sample based on the distance to the observed data. You need two ingredients:
 
 - A function to measure the *distance* between the simulated data and the sample;
@@ -21,17 +20,13 @@ Algorithm based on that intuition from Rubin (?) that drawing samples from the p
 
   - SRE (durkan2020)
 
-    ```latex
-    \begin{equation}
-      \mathcal{F} = \int_{0}^{\infty} f(x) dx
-    \end{equation}
-    ```
+    $$
+    \mathcal{F} = \int_{0}^{\infty} f(x) dx
+    $$
 
-    ```
-    \begin{equation}
-      \mathcal{F} = \int_{0}^{\infty} f(x) dx
-    \end{equation}
-    ```
+    $$
+    \mathcal{F} = \int_{0}^{\infty} f(x) dx
+    $$
 
 # References
 

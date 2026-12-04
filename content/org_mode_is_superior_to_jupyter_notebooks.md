@@ -23,3 +23,6 @@ aliases:
 
 - Few people know and want to learn emacs which has a steep learning curve; working with others can be a challenge;
 - The figures are not saved with the document (reason why they play nice with version control), *but* we can easily export the org document to pdf for review.
+
+([[blog/emacs-as-ceo-operating-system|I run my company from Emacs]] · [[use_temporary_figure_files_in_org_mode|Temporary figures in org-mode]] · [[how_to_take_notes|How to take notes]])
+

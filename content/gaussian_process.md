@@ -4,18 +4,15 @@ aliases:
   - f2d80a0e-47f7-4531-a654-8343c72dd962
 ---
 
-
 We have the follow impractical definition:
 
 > A Gaussian process is a collection of random variables, any finite number of which have consistent Gaussian distributions.
 
 It is completely defined by its mean function $m(x)$ and covariance function $\Sigma(x, x')$. We write:
 
-```latex
-\begin{equation}
-  f(x) \sim \mathcal{G}\left(m(x), \Sigma(x, x')\right)
-\end{equation}
-```
+$$
+f(x) \sim \mathcal{G}\left(m(x), \Sigma(x, x')\right)
+$$
 
 A very import special case of Gaussian processes is [[gaussian_markov_processes|Gaussian Markov processes]]
 
@@ -23,12 +20,12 @@ A very import special case of Gaussian processes is [[gaussian_markov_processes|
 
 We often express the covariance function $\Sigma(x, x')$ as a function of a *kernel* $K(x,x')$):
 
-```latex
-\begin{align*}
-\displaystyle
- \Sigma(x,x') = K(x, x') + \;\mathbb{I}
-\end{align*}
-```
+$$
+\begin{aligned}
+
+\Sigma(x,x') = K(x, x') + \;\mathbb{I}
+\end{aligned}
+$$
 
 - [[squared_exponential_kernel|Squared exponential kernel]]
 - [[gaussian_noise_kernel|Ornstein-Uhlenbeck kernel]]

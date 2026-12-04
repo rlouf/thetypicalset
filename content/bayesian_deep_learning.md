@@ -16,12 +16,12 @@ The following notes are taken from his slides:
 
 - Better point estimates. Marginalization integrates away the posterior vs optimization.
 
-  ```
-  \begin{align*}
-   P(y|x_*, y, X) &= \int P(y|x_*, w)p(w|y, X)\mathrm{d}w\\
-                  &\approx \frac{1}{N_{samp}} \sum_i P(y|x_*, w_i)\\
-   \end{align*}
-  ```
+  $$
+  \begin{aligned}
+  P(y|x_*, y, X) &= \int P(y|x_*, w)p(w|y, X)\mathrm{d}w\\
+  &\approx \frac{1}{N_{samp}} \sum_i P(y|x_*, w_i)
+  \end{aligned}
+  $$
 
 - Intepretability, incorporate expert knowledge
 
@@ -38,7 +38,7 @@ Why not?
 
 # Some practical stuff
 
-More principled [[fast_geometric_ensembling|Fast Geometric Ensembling]]
+More principled Fast Geometric Ensembling
 
 [[stochastic_weight_averaging|Stochastic weight averaging]] allows to compute an approximation in weight space from which we can sample;
 

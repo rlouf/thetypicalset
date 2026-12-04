@@ -17,6 +17,6 @@ This now [[how_i_take_reading_notes|How I take reading notes]].
 
 ![[img/literature-notes.jpeg]]
 
-If the main motivation is to share a book review, then this is a project. Because [[d6361b63-7810-4322-8951-88eb05a9d882|Projects are what we write for others]], and [[book_reviews_are_not_literature_notes|Book reviews are not literature notes]]
+If the main motivation is to share a book review, then this is a project. Because Projects are what we write for others, and [[book_reviews_are_not_literature_notes|Book reviews are not literature notes]]
 
 (ahrens2017)

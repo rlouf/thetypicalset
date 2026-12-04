@@ -222,3 +222,6 @@ Let's look at the distribution:
 - As Adrien Corenflos noted, Scott's rule for KDE assumes that the total number of points is the sample size, so is not fit for MCMC samples. We should instead pass the bandwidth manually $n_{eff}^{(-1/(d+4))}$ with $d=2$; It should capture more modes.
 - Compute the paper's *Mode-coverage* metric: when the number of samples falling within the radius $r$ of a mode center is larger than a number $N$ when we say the mode is covered;
 - Use on a "real" problem: CIFAR-100 with Resnet18 for instance;
+
+([[blackjax|Blackjax]] · [[stochastic_gradient_langevin_dynamics_sgld|Stochastic Gradient Langevin Dynamics (SGLD)]] · [[bayesian_deep_learning|Bayesian Deep Learning]] · [[markov_chain_monte_carlo_new|Markov Chain Monte Carlo]])
+

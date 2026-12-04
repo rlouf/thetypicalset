@@ -32,7 +32,7 @@ Let's see what happens when we walk each of these axes from 1 to N, the primitiv
 
 **At n=N** the events come from everywhere. Slack mentions. GitHub pushes. Cron schedules. Webhooks from your CRM. Files dropped in a watched directory. Email. A human typing into a dashboard. These events do not arrive in order. They do not arrive synchronously. They do not wait for a previous one to finish.
 
-The first thing this forces is a durable event log. Append-only, immutable, queryable. The moment you have more than one source, you need a single place where "what happened in the system" is answered, and you need that answer to survive a process restart.
+The first thing this forces is [[stream-as-transaction-log|a durable event log]]. Append-only, immutable, queryable. The moment you have more than one source, you need a single place where "what happened in the system" is answered, and you need that answer to survive a process restart.
 
 The second thing it forces is idempotency. If Slack retries a webhook, and it will, the same event must not be ingested twice.
 
@@ -58,7 +58,7 @@ The matching, once the contracts are declared, is deterministic. An event arrive
 
 **At n=1** the history is the scrollback above your cursor. You can see what you asked, what the agent did, what tools it called. When you close the session it is gone, and that is fine, because tomorrow you are going to ask something different anyway.
 
-**At n=N** history is load-bearing. Someone is going to ask, three weeks from now, why a file in the docs repo changed at 3:04 on a Tuesday. They are going to ask whether the change was caused by a Slack message or a GitHub push or a scheduled job or another agent firing. They are going to ask what the agent read, what it decided, what it wrote, and whether a human reviewed it. If you cannot answer those questions, you do not have an agent system. You have a haunted house.
+**At n=N** history is load-bearing. Someone is going to ask, three weeks from now, why a file in the docs repo changed at 3:04 on a Tuesday. They are going to ask whether the change was caused by a Slack message or a GitHub push or a scheduled job or another agent firing. They are going to ask [[agent-sessions-externalize-reasoning|what the agent read, what it decided, what it wrote]], and whether a human reviewed it. If you cannot answer those questions, you do not have an agent system. You have a haunted house.
 
 The primitive this forces is an append-only event store *with causal edges*. Every event carries a pointer to the event that caused it, if any. A Slack mention causes an attempt-started event; the attempt-started causes a series of tool-called events; the tool-called events cause a domain event the agent emits; that domain event may cause a second attempt on a different agent. The result is a rooted tree, per inbound event, that records the entire causal chain end to end. You can walk it forward from the root ("show me everything that happened because that Slack message arrived") or backward from a leaf ("what chain of events produced this file edit?").
 
@@ -76,7 +76,7 @@ None of this is novel. It is the same queue-plus-worker pattern you would use fo
 
 The primitives the generalization forces are not new: a durable append-only log, declarative actors, causal message graphs, supervision and recovery. Event sourcing. The actor model. Supervision trees. All of this predates LLMs by decades. It survived contact with production distributed systems at scale. It is what serious people built when they had to run software continuously against real users and real money.
 
-The mistake agent frameworks need to avoid is assuming that because the payload is new, the scaffold should be too. It should not. The right scaffold is the one that already survived, applied to a substrate that happens to produce tokens.
+The mistake [[agent-frameworks-rational-response|agent frameworks]] need to avoid is assuming that because the payload is new, the scaffold should be too. It should not. The right scaffold is the one that already survived, applied to a substrate that happens to produce tokens.
 
 ## Close
 

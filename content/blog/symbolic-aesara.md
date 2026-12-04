@@ -5,7 +5,7 @@ date: 2022-04-12
 
 This article is a port of [Brandon Willard'](https://twitter.com/BrandonTWillard)s [Tour of the Symbolic PyMC library](https://pymc-devs.github.io/symbolic-pymc/symbolic-pymc-tour.html), and is a simplified version of the [example in Aesara's documentation](https://aesara.readthedocs.io/en/latest/extending/graph_rewriting.html#unification-and-reification). The text is almost a verbatim copy of the original, but mistakes are obviously mine.
 
-In this document we will be implementing a symbolic "search-and-replace" that changes aesara graphs like `at.dot(A, x+y)` to `at.dot(A, x) + at.dot(A, y)`. In other words we will demonstrate how to implement the distributive property of the matrix multiplication so it can be applied to any aesara graph. Aesara allows one to implement rewrite rules like the distributive property---and many other sophisticated manipulation of graphs---by providing flexible, pure Python versions of core operations in symbolic computation. These operations are then combined and orchestrated through the relational programming DSL [miniKanren](http://minikanren.org/).
+In this document we will be implementing a symbolic "search-and-replace" that changes [[aesara|Aesara]] graphs like `at.dot(A, x+y)` to `at.dot(A, x) + at.dot(A, y)`. In other words we will demonstrate how to implement the distributive property of the matrix multiplication so it can be applied to any aesara graph. Aesara allows one to implement rewrite rules like the distributive property---and many other sophisticated manipulation of graphs---by providing flexible, pure Python versions of core operations in symbolic computation. These operations are then combined and orchestrated through the relational programming DSL [[minikanren|miniKanren]].
 
 More specifically, we'll introduce the basic unification and reification operations and explicitly show how they relate to graph manipulation and the modeling of high-level mathematical relations. Along the way, we'll cover some of the necessary details behind Aesara graphs.
 
@@ -570,3 +570,6 @@ Elemwise{add,no_inplace} [id A] ''
  |InplaceDimShuffle{x} [id K] ''
    |TensorConstant{1.0} [id L]
 ```
+
+([[aesara|Aesara]] · [[aeppl|AePPL]] · [[ops|Ops]] · [[rewrites_implement_facts|Rewrites implement facts]] · [[aesara_s_intermediate_representation|Aesara's Intermediate representation]] · [[minikanren|miniKanren]])
+

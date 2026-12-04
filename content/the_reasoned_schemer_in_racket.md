@@ -19,3 +19,6 @@ Which you can then use by calling
 ```
 
 in the header.
+
+([[minikanren|miniKanren]] · [[relational_programming|Relational programming]])
+

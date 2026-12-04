@@ -1,5 +1,6 @@
 import { QuartzConfig } from "./quartz/cfg"
 import * as Plugin from "./quartz/plugins"
+import { TypicalSetOgImages } from "./plugins/ogImage"
 
 /**
  * Quartz 4 Configuration
@@ -62,8 +63,8 @@ const config: QuartzConfig = {
       }),
       Plugin.SyntaxHighlighting({
         theme: {
-          light: "nord",
-          dark: "nord",
+          light: "rose-pine",
+          dark: "rose-pine",
         },
         keepBackground: true,
       }),
@@ -88,6 +89,7 @@ const config: QuartzConfig = {
       Plugin.Assets(),
       Plugin.Static(),
       Plugin.Favicon(),
+      TypicalSetOgImages(),
       Plugin.NotFoundPage(),
     ],
   },

@@ -4,7 +4,6 @@ aliases:
   - 37f84692-eadc-415a-a316-ebdb32bd877b
 ---
 
-
 Algorithm from [this article.](https://arxiv.org/abs/2011.02328)
 
 - How many MCMC steps needed for optimal performace? (always set arbitratily)
@@ -36,25 +35,21 @@ Indeed we have $M$ chains of length $P$.
 
 $z \in \mathcal{Z} = \Xi^P$. The potential functions are as:
 
-```
-\begin{equation}
-  G^{wf}(z) = \frac{1}{P} \sum_{p=1}^{P} G_{t}(z[p])
-\end{equation}
-```
+$$
+G^{wf}(z) = \frac{1}{P} \sum_{p=1}^{P} G_{t}(z[p])
+$$
+
 and the initial distribution
 
-```
-\begin{equation}
-  \nu^{wf}(\mathrm{d}z) = \prod_{p=1}^{P} \nu(\mathrm{d}z[p])
-\end{equation}
-```
+$$
+\nu^{wf}(\mathrm{d}z) = \prod_{p=1}^{P} \nu(\mathrm{d}z[p])
+$$
+
 And the transition kernel:
 
-```latex
-\begin{equation}
- M_{t}^{wf}(z_{t-1}, \mathrm{d}z_{t}) = \left\{\sum_{p=1}^{P}\right\}
-\end{equation}
-```
+$$
+M_{t}^{wf}(z_{t-1}, \mathrm{d}z_{t}) = \left\{\sum_{p=1}^{P}\right\}
+$$
 
 1.  Choose one chain of length $P$ with probability $\propto \sum_p G_{t-1}(z_{t-1}[p])$;
 2.  Choose one component $q$ randomly with probability $\propto G_{t-1}(z_{t-1}[q])$ to be the starting point of the next chain;
@@ -170,3 +165,6 @@ def smc(
 ```
 
 First separate vanilly and waste-free SMC:
+
+([[bayesian_statistics|Bayesian statistics]] · [[markov_chain_monte_carlo_new|Markov Chain Monte Carlo]] · [[blackjax|Blackjax]])
+

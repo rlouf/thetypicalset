@@ -44,3 +44,6 @@ In this case the first `ar.normal` is a function $\operatorname{normal}: \mathbb
 - [A categorical foundation for bayesian probability](https://www.chrisstucchio.com/blog_media/2016/probability_the_monad/1205.1488v3.pdf)
 - [Probability monads](https://www.math.harvard.edu/media/JulianAsilisThesis.pdf)
 - [What is a probability monad?](http://tobiasfritz.science/2019/cps_workshop/slides/tutorial1.pdf)
+
+([[probabilistic_programming|Probabilistic Programming]] · [[measures_in_aeppl|Measures in AePPL]] · [[samples_in_measure_theory|Samples in Measure Theory]])
+

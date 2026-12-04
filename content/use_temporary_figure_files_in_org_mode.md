@@ -41,3 +41,6 @@ To avoid copying the headers for every source block I add this at the top of my 
 
 ```org
 ```
+
+([[org_mode_is_superior_to_jupyter_notebooks|Org-mode is superior to Jupyter notebooks]] · [[blog/emacs-as-ceo-operating-system|I run my company from Emacs]])
+

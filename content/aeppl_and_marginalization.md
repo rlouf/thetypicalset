@@ -24,13 +24,14 @@ aesara.dprint(logprob)
 
 Marginalization is an action that is performed on the logprob. The previous model can be written as:
 
-```
-\begin{align*}
+$$
+\begin{aligned}
 \mathbf{X} &\sim \operatorname{Normal}(0, 1)\\
 I &\sim \operatorname{Bernoulli}(\pi)\\
 Y &= \mathbf{X}[I]
-\end{align*}
-```
+\end{aligned}
+$$
+
 And if we write $\operatorname{dnorm(0,1)}$ and $\operatorname{dbern}(\pi)$ the density functions of $\mathbf{X}$ and $I$ respectively, the marginalized joint density $\operatorname{djoint}$ reads as:
 
 $$

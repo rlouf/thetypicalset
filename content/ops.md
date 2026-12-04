@@ -35,18 +35,18 @@ Your ontology is not made only of *tensors* but also of *layers*: they perform a
 
 **Reasoning** Higher-level Ops allow you to implement *rewrites* that operate at a given level of abstraction. Take random variables. It is well known that the sum of two normally distributed random variables is a normally-distributed random variable:
 
-```
-\begin{align*}
-     X &\sim \operatorname{N}(\mu_X, \sigma_X^2)\\
-     Y &\sim \operatorname{N}(\mu_Y, \sigma_Y^2)\\
-     Z &= X + Y
-  \end{align*}
-```
+$$
+\begin{aligned}
+X &\sim \operatorname{N}(\mu_X, \sigma_X^2)\\
+Y &\sim \operatorname{N}(\mu_Y, \sigma_Y^2)\\
+Z &= X + Y
+\end{aligned}
+$$
+
 Then:
 
-```
-\begin{equation*}
-     Z \sim \operatorname{N}(\mu_X + \mu_Y, \sigma_X^2 + \sigma_Y^2)
-  \end{equation*}
-```
-That is something you could infer from the probability density functions, but it would be the result of a series of rewrites. [[rewrites_implement_facts|Rewrites implement facts]] at different levels of abstractions, and it is better to do rewrites at a the highest possible level of abstraction, and then go down the hierarchy. We could imagine do the rewrites on the higher-order graph (the one we implemented) until [[equality_saturation|Equality saturation]], then expand the `OpsFromGraph` and saturate again, then expand, etc. until we've expanded the `OpsFromGraph`.
+$$
+Z \sim \operatorname{N}(\mu_X + \mu_Y, \sigma_X^2 + \sigma_Y^2)
+$$
+
+That is something you could infer from the probability density functions, but it would be the result of a series of rewrites. [[rewrites_implement_facts|Rewrites implement facts]] at different levels of abstractions, and it is better to do rewrites at a the highest possible level of abstraction, and then go down the hierarchy. We could imagine do the rewrites on the higher-order graph (the one we implemented) until [[egg_fast_and_extensible_equality_saturation|Equality saturation]], then expand the `OpsFromGraph` and saturate again, then expand, etc. until we've expanded the `OpsFromGraph`.

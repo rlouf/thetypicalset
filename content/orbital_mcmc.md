@@ -42,4 +42,4 @@ Choice of deterministic function $f$:
 ## TODO Show accepted proposals with HMC, recycled HMC, Perpetual HMC, Orbital HMC
 # In practice
 
-[^1]: [[hmc|HMC]], for instance, augments the state-space with an additional variable (the *momentum*) and then integrates the Hamiltonian equations to generate a new proposal point.
+[^1]: [[hamiltonian_monte_carlo|HMC]], for instance, augments the state-space with an additional variable (the *momentum*) and then integrates the Hamiltonian equations to generate a new proposal point.

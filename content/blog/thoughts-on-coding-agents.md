@@ -19,9 +19,9 @@ Time to re-read the classics.
 
 Discussions on coding agents almost exclusively focus on the individual productivity gains. But collaboration is the interesting unit of analysis.
 
-This is definitely not a new idea. Fred Brooks wrote about it in 1975 in *The Mythical Man Month*, and it was not new then; Gerald Weinberg introduced the idea in 1971 in *The Psychology of Computer Programming*. Software is what's left over after a group of humans finishes negotiating with each other about what the system should do. The code matters, but it is the residue of the harder work, not the work itself.
+This is definitely not a new idea. Fred Brooks wrote about it in 1975 in *The Mythical Man Month*, and it was not new then; Gerald Weinberg introduced the idea in 1971 in *The Psychology of Computer Programming*. Software is what's left over after a group of humans finishes negotiating with each other about what the system should do. The code matters, but it is [[diff-residue-thinking|the residue of the harder work]], not the work itself.
 
-For fifty years the residue was expensive enough to keep our attention on it. Typing speed, language design, framework choice, IDE plugins, code review tooling were all about reducing the cost of the residue. With coding agents the cost has fallen far enough that we can see what's underneath: people trying to agree.
+For fifty years the residue was expensive enough to keep our attention on it. Typing speed, language design, framework choice, IDE plugins, [[code-without-reasoning|code review tooling]] were all about reducing the cost of the residue. With coding agents the cost has fallen far enough that we can see what's underneath: people trying to agree.
 
 Negotiating, agreeing, communicating the shared picture of what we are building has become *the* work. And it's just as hard as it was.
 
@@ -51,7 +51,7 @@ All of that negotiation runs on something humans rarely think about: shared cont
 
 Context is the commodity an organization runs on. It is the shared understanding of what we are building, why it matters, what has been tried, who decided what, what is load-bearing and what is vestigial. Humans on a team accrete it by osmosis. By being in the room, by reading the same Slack channel, by debugging the same outage at two in the morning. Most of it is never written down. When a senior engineer reviews a PR and says "this'll break the migration," they are drawing on context that has no document.
 
-Agents cannot do osmosis. They do not get context by being in the room, by half-hearing the planning conversation, or by carrying the memory of the last incident. Whatever you do not manage to pack into the prompt, the file tree, the tools, or the explicit instructions, they do not reliably have. Without context, an agent will produce a plausible answer to a slightly wrong version of the question.
+Agents cannot do osmosis. They do not get context by being in the room, by half-hearing the planning conversation, or by carrying the memory of the last incident. Whatever you do not manage to [[prompt-context-is-conditioning-set|pack into the prompt]], the file tree, the tools, or the explicit instructions, they do not reliably have ([[colocation-useful-context|colocation is what makes context useful]]). Without context, an agent will produce a plausible answer to a slightly wrong version of the question.
 
 So when I find myself excited about an agent that did something useful at .txt, the honest accounting is that *we* did the context work. The next ten engineers will not have that picture by default. They will have it only to the extent we get serious about writing it down.
 
@@ -65,7 +65,7 @@ Producing easily consumable context is precisely the thing humans don't like to 
 
 What may save us it that agents are unreasonably good at reading exhaustively. An agent will read every PR comment, every closed issue, every commit message, every stale design doc, every Slack archive, and extract patterns nobody bothered to write down because nobody was going to read them.
 
-We have started building this at [.txt](https://www.dottxt.ai). Agents that crawl the codebase, the issues, the PRs, the threads, and produce a knowledge base of the implicit decisions, the conventions, the why-we-did-it-this-way that nobody had time to document. Not just "this module exists," but "this module is weird because the migration had to preserve old behavior," or "this benchmark matters because a previous optimization silently changed the distribution." Other agents use that knowledge base when they need to act on the codebase. The osmosis humans do informally is being externalized into something agents can read, and humans can too.
+We have started building this at [.txt](https://www.dottxt.ai). Agents that crawl the codebase, the issues, the PRs, the threads, and produce a knowledge base of the implicit decisions, the conventions, the why-we-did-it-this-way that nobody had time to document. Not just "this module exists," but "this module is weird because the migration had to preserve old behavior," or "this benchmark matters because a previous optimization silently changed the distribution." Other agents use that knowledge base when they need to act on the codebase. The osmosis humans do informally is being [[agent-sessions-externalize-reasoning|externalized into something agents can read]], and humans can too (turning [[session-traces-artifact|traces into first-class artifacts]]).
 
 Agents that consume context need agents that produce it. Once that loop is running, the organization has a written substrate it would never have produced on its own. The constraint that was rate-limiting in the previous section stops being constant. Context becomes a thing you can produce more of.
 

@@ -21,11 +21,11 @@ aliases:
 
 # NOW
 
-## TODO [[consumer_price_index|Consumer Price Index]]
+## TODO Consumer Price Index
 ENTERED: [2022-01-16 Sun]
 
-## TODO [[renewables_are_intermittent|Renewables are intermittent, nuclear is not]]
-## TODO [[predicted_consumption_vs_actual_consumption_on_the_electric_grid|Predicted consumption vs actual consumption on the electric grid]]
+## TODO Renewables are intermittent, nuclear is not
+## TODO Predicted consumption vs actual consumption on the electric grid
 ## TODO [[conference_api_quicksign|API design]]
 ## TODO The mythical "moderate" voter
 cf [this article in 538](https://twitter.com/MattAlhonte/status/1500730223943467010?s=20&t=JlKGF7Ay9uCPmIxa7JmgGw) and [this one in Vox](https://twitter.com/remilouf/status/1500726190369349634?s=20&t=JlKGF7Ay9uCPmIxa7JmgGw)

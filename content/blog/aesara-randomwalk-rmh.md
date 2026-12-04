@@ -3,7 +3,7 @@ title: "Random Walk Rosenbluth-Metropolis-Hastings in Aesara"
 date: 2022-09-05
 ---
 
-Right before I started working on [[~/projects/thetypicalset/org/blog/introducing-mcx|MCX]] I wrote a simple benchmarks for PyTorch, Tensorflow and JAX on a very simple problem: using the random walk Rosenbluth-Metropolis-Hastings algorithm to sample from a mixture distribution. MCX was discontinued a bit more than a year ago, when I started working with a PPL based on [Aesara](https://github.com/aesara-devs/aesara). So let me revisit this simple example using Aeasara!
+Right before I started working on [[blog/introducing-mcx|MCX]] I wrote a simple benchmarks for PyTorch, Tensorflow and JAX on a very simple problem: using the random walk Rosenbluth-Metropolis-Hastings algorithm to sample from a mixture distribution. MCX was discontinued a bit more than a year ago, when I started working with a PPL based on [Aesara](https://github.com/aesara-devs/aesara). So let me revisit this simple example using Aeasara!
 
 The full code was added to the [repository](https://github.com/rlouf/blog-benchmark-rwmetropolis/blob/master/aesara_sampler.py). For this example we use the *C backend*, though Aesara also offers a Numba and a JAX backend.
 

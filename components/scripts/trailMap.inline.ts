@@ -1,15 +1,28 @@
-import { getFullSlug, simplifySlug, FullSlug } from "../../util/path"
+import { getFullSlug, simplifySlug, resolveRelative, FullSlug, SimpleSlug } from "../../util/path"
 import { ContentDetails } from "../../plugins/emitters/contentIndex"
 import {
   forceSimulation,
   forceManyBody,
   forceCenter,
   forceLink,
+  forceX,
+  forceY,
   SimulationNodeDatum,
 } from "d3"
 
 const TRAIL_KEY = "garden-trail"
-const LAYOUT_KEY = "garden-layout"
+const LAYOUT_KEY = "garden-layout-v4"
+const MIN_STUB_CHARS = 25
+const MAX_TRAIL_STEPS = 5
+const EDGE_OPACITIES = [0.9, 0.62, 0.38, 0.2, 0.1]
+const EDGE_WIDTHS = [2.5, 2.1, 1.8, 1.5, 1.25]
+const NODE_OPACITIES = [0.9, 0.65, 0.42, 0.24, 0.12]
+const NODE_RADII = [4.5, 4.2, 3.9, 3.6, 3.3]
+const LABEL_OPACITIES = [0.85, 0.45, 0, 0, 0]
+const MAX_LANDMARKS = 8
+const MIN_LANDMARK_DIST = 95
+const MAX_LANDMARK_TITLE_LEN = 28
+const LANDMARK_EXCLUDED = new Set<string>(["/", "index", "blog", "blog/"])
 
 interface NodePos {
   x: number
@@ -34,6 +47,10 @@ interface ViewBox {
 }
 
 // --- Utilities ---
+
+function isBlogSlug(slug: string): boolean {
+  return slug.startsWith("blog/") && slug !== "blog/"
+}
 
 function mulberry32(seed: number) {
   return function () {
@@ -77,7 +94,7 @@ function setTrailInURL(trail: string[]) {
   history.replaceState(history.state, "", url.toString())
 }
 
-// --- Layout ---
+// --- Layout & Graph Metrics ---
 
 function computeLayout(slugs: string[], edges: GraphLink[]): Record<string, NodePos> {
   const sorted = [...slugs].sort()
@@ -85,21 +102,25 @@ function computeLayout(slugs: string[], edges: GraphLink[]): Record<string, Node
 
   const nodes: GraphNode[] = sorted.map((slug) => ({
     id: slug,
-    x: (rng() - 0.5) * 500,
-    y: (rng() - 0.5) * 500,
+    x: (rng() - 0.5) * 1100,
+    y: (rng() - 0.5) * 520,
   }))
 
   const nodeSet = new Set(sorted)
-  const validEdges = edges.filter((e) => nodeSet.has(e.source) && nodeSet.has(e.target))
+  const validEdges = edges
+    .filter((e) => nodeSet.has(e.source) && nodeSet.has(e.target))
+    .map((e) => ({ source: e.source, target: e.target }))
 
   const sim = forceSimulation(nodes)
-    .force("charge", forceManyBody().strength(-30))
+    .force("charge", forceManyBody().strength(-46))
     .force(
       "link",
       forceLink<GraphNode, any>(validEdges)
         .id((d: GraphNode) => d.id)
-        .distance(40),
+        .distance(46),
     )
+    .force("x", forceX(0).strength(0.032))
+    .force("y", forceY(0).strength(0.085))
     .force("center", forceCenter(0, 0))
     .alphaDecay(0.05)
     .stop()
@@ -125,6 +146,72 @@ function setCachedLayout(contentHash: string, positions: Record<string, NodePos>
   sessionStorage.setItem(LAYOUT_KEY, JSON.stringify({ hash: contentHash, positions }))
 }
 
+function computeGraphMetrics(
+  slugs: string[],
+  edges: GraphLink[],
+  posMap: Record<string, NodePos>,
+) {
+  const adj = new Map<string, Set<string>>()
+  for (const s of slugs) adj.set(s, new Set())
+  for (const e of edges) {
+    if (e.source === e.target) continue
+    if (!adj.has(e.source) || !adj.has(e.target)) continue
+    adj.get(e.source)!.add(e.target)
+    adj.get(e.target)!.add(e.source)
+  }
+
+  // Damped undirected PageRank
+  const d = 0.85
+  const n = Math.max(1, slugs.length)
+  let pr: Record<string, number> = {}
+  for (const s of slugs) pr[s] = 1 / n
+  for (let iter = 0; iter < 30; iter++) {
+    const next: Record<string, number> = {}
+    for (const s of slugs) next[s] = (1 - d) / n
+    for (const s of slugs) {
+      const nb = adj.get(s)!
+      if (nb.size === 0) continue
+      const share = (d * pr[s]) / nb.size
+      for (const t of nb) next[t] += share
+    }
+    pr = next
+  }
+
+  const vals = slugs.map((s) => pr[s])
+  const minPr = Math.min(...vals)
+  const maxPr = Math.max(...vals)
+  const norm: Record<string, number> = {}
+  for (const s of slugs) {
+    norm[s] = maxPr > minPr ? (pr[s] - minPr) / (maxPr - minPr) : 0.5
+  }
+
+  // Pick top spatially separated hubs with concise titles as always-on landmark labels
+  const ranked = [...slugs]
+    .filter(
+      (s) =>
+        !LANDMARK_EXCLUDED.has(s) &&
+        posMap[s] &&
+        (titles[s] ?? s).length <= MAX_LANDMARK_TITLE_LEN,
+    )
+    .sort((a, b) => pr[b] - pr[a])
+
+  const chosen: string[] = []
+  const minDistSq = MIN_LANDMARK_DIST * MIN_LANDMARK_DIST
+  for (const cand of ranked) {
+    if (chosen.length >= MAX_LANDMARKS) break
+    const p = posMap[cand]
+    const tooClose = chosen.some((other) => {
+      const q = posMap[other]
+      const dx = p.x - q.x
+      const dy = p.y - q.y
+      return dx * dx + dy * dy < minDistSq
+    })
+    if (!tooClose) chosen.push(cand)
+  }
+
+  return { adj, prRaw: pr, prNorm: norm, landmarkSet: new Set(chosen) }
+}
+
 // --- Camera ---
 
 function computeBBox(pts: NodePos[], padding: number) {
@@ -144,14 +231,43 @@ function computeBBox(pts: NodePos[], padding: number) {
 
 let currentVB: ViewBox = { x: 0, y: 0, w: 400, h: 400 }
 let targetVB: ViewBox = { x: 0, y: 0, w: 400, h: 400 }
-let tweening = false
+let tweenRaf: number | null = null
+let camRaf: number | null = null
+let edgeRaf: number | null = null
+let pendingRenderRaf: number | null = null
+
+function cancelAnimations() {
+  if (pendingRenderRaf !== null) {
+    cancelAnimationFrame(pendingRenderRaf)
+    pendingRenderRaf = null
+  }
+  if (tweenRaf !== null) {
+    cancelAnimationFrame(tweenRaf)
+    tweenRaf = null
+  }
+  if (camRaf !== null) {
+    cancelAnimationFrame(camRaf)
+    camRaf = null
+  }
+  if (edgeRaf !== null) {
+    cancelAnimationFrame(edgeRaf)
+    edgeRaf = null
+  }
+}
 
 function tweenViewBox(svg: SVGSVGElement) {
-  if (tweening) return
-  tweening = true
+  if (tweenRaf !== null) {
+    cancelAnimationFrame(tweenRaf)
+    tweenRaf = null
+  }
   const factor = 0.08
+  svg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
 
   function step() {
+    if (!svg.isConnected) {
+      tweenRaf = null
+      return
+    }
     currentVB.x += (targetVB.x - currentVB.x) * factor
     currentVB.y += (targetVB.y - currentVB.y) * factor
     currentVB.w += (targetVB.w - currentVB.w) * factor
@@ -166,14 +282,14 @@ function tweenViewBox(svg: SVGSVGElement) {
       Math.abs(targetVB.h - currentVB.h)
 
     if (delta > 0.5) {
-      requestAnimationFrame(step)
+      tweenRaf = requestAnimationFrame(step)
     } else {
       currentVB = { ...targetVB }
       svg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
-      tweening = false
+      tweenRaf = null
     }
   }
-  requestAnimationFrame(step)
+  tweenRaf = requestAnimationFrame(step)
 }
 
 // --- State ---
@@ -182,11 +298,16 @@ let positions: Record<string, NodePos> = {}
 let titles: Record<string, string> = {}
 let allEdges: GraphLink[] = []
 let allSlugs: string[] = []
+let adjacency = new Map<string, Set<string>>()
+let pageRankRaw: Record<string, number> = {}
+let pageRankNorm: Record<string, number> = {}
+let landmarks = new Set<string>()
 let graphBBox = { minX: -100, minY: -100, maxX: 100, maxY: 100 }
 let dataLoaded = false
 let initialized = false
 let firstRender = true
 let backtracking = false
+let activeCurrentSlug = ""
 
 window.addEventListener("popstate", () => {
   backtracking = true
@@ -194,16 +315,121 @@ window.addEventListener("popstate", () => {
 
 // --- Render helpers ---
 
-function addTitle(parent: SVGElement, ns: string, slug: string) {
+function nodeRadius(slug: string): number {
+  return 2.4 + (pageRankNorm[slug] ?? 0) * 3.4
+}
+
+function addTitle(parent: Element, ns: string, slug: string) {
   const t = document.createElementNS(ns, "title")
   t.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
   parent.appendChild(t)
 }
 
-function renderBackground(svg: SVGSVGElement, ns: string) {
-  const gray =
-    getComputedStyle(document.documentElement).getPropertyValue("--gray").trim() || "#999"
+function createLabel(
+  ns: string,
+  pos: NodePos,
+  slug: string,
+  offset: number,
+  yOffset: number,
+  extraClasses: string[] = [],
+): SVGTextElement {
+  const midX = (graphBBox.minX + graphBBox.maxX) / 2
+  const onRight = pos.x > midX
+  const label = document.createElementNS(ns, "text")
+  label.classList.add("node-label", ...extraClasses)
+  label.setAttribute("x", String(onRight ? pos.x - offset : pos.x + offset))
+  label.setAttribute("y", String(pos.y + yOffset))
+  label.setAttribute("text-anchor", onRight ? "end" : "start")
+  label.textContent = titles[slug] ?? slug.replace(/[-_]/g, " ")
+  return label
+}
 
+function createNodeShape(
+  ns: string,
+  pos: NodePos,
+  slug: string,
+  r: number,
+  extraClasses: string[] = [],
+): SVGElement {
+  if (isBlogSlug(slug)) {
+    const size = r * 1.65
+    const rect = document.createElementNS(ns, "rect")
+    rect.classList.add("dot", "blog-dot", ...extraClasses)
+    rect.setAttribute("x", String(pos.x - size / 2))
+    rect.setAttribute("y", String(pos.y - size / 2))
+    rect.setAttribute("width", String(size))
+    rect.setAttribute("height", String(size))
+    rect.setAttribute("transform", `rotate(45 ${pos.x} ${pos.y})`)
+    return rect
+  }
+  const c = document.createElementNS(ns, "circle")
+  c.classList.add("dot", ...extraClasses)
+  c.setAttribute("cx", String(pos.x))
+  c.setAttribute("cy", String(pos.y))
+  c.setAttribute("r", String(r))
+  return c
+}
+
+function createCurrentNode(
+  ns: string,
+  pos: NodePos,
+  slug: string,
+  animateIn: boolean,
+): SVGGElement {
+  const cur = document.createElementNS(ns, "g")
+  cur.classList.add("current-node")
+  if (animateIn) cur.classList.add("current-node-animate")
+
+  const anchor = document.createElementNS(ns, "g")
+  anchor.setAttribute("transform", `translate(${pos.x} ${pos.y})`)
+
+  const marker = document.createElementNS(ns, "g")
+  marker.classList.add("current-marker")
+
+  const curR = Math.max(6.5, nodeRadius(slug) + 1.4)
+  if (isBlogSlug(slug)) {
+    const size = curR * 1.65
+    const rect = document.createElementNS(ns, "rect")
+    rect.classList.add("current-shape", "blog-dot")
+    rect.setAttribute("x", String(-size / 2))
+    rect.setAttribute("y", String(-size / 2))
+    rect.setAttribute("width", String(size))
+    rect.setAttribute("height", String(size))
+    rect.setAttribute("transform", "rotate(45)")
+    marker.appendChild(rect)
+  } else {
+    const c = document.createElementNS(ns, "circle")
+    c.classList.add("current-shape")
+    c.setAttribute("cx", "0")
+    c.setAttribute("cy", "0")
+    c.setAttribute("r", String(curR))
+    marker.appendChild(c)
+  }
+
+  anchor.appendChild(marker)
+  const label = createLabel(ns, pos, slug, curR + 6, 4, ["current-label"])
+  addTitle(cur, ns, slug)
+  cur.appendChild(anchor)
+  cur.appendChild(label)
+  return cur
+}
+
+function applyNeighborhoodHighlight(svg: SVGSVGElement, focusSlug: string) {
+  const neighbors = adjacency.get(focusSlug) ?? new Set<string>()
+  const edgeLines = svg.querySelectorAll(".bg-edges line")
+  edgeLines.forEach((line) => {
+    const src = line.getAttribute("data-source")
+    const tgt = line.getAttribute("data-target")
+    line.classList.toggle("is-incident", src === focusSlug || tgt === focusSlug)
+  })
+  const bgNodeGroups = svg.querySelectorAll(".bg-nodes .trail-node")
+  bgNodeGroups.forEach((g) => {
+    const s = g.getAttribute("data-slug")
+    g.classList.toggle("is-neighbor", s !== null && neighbors.has(s))
+  })
+}
+
+function renderBackground(svg: SVGSVGElement, ns: string, excludedLandmarkSlugs: Set<string>) {
   const bgEdges = document.createElementNS(ns, "g")
   bgEdges.classList.add("bg-edges")
   for (const edge of allEdges) {
@@ -215,9 +441,8 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
     line.setAttribute("y1", String(from.y))
     line.setAttribute("x2", String(to.x))
     line.setAttribute("y2", String(to.y))
-    line.setAttribute("stroke", gray)
-    line.setAttribute("stroke-width", "1.5")
-    line.setAttribute("opacity", "0.4")
+    line.setAttribute("data-source", edge.source)
+    line.setAttribute("data-target", edge.target)
     bgEdges.appendChild(line)
   }
   svg.appendChild(bgEdges)
@@ -227,12 +452,23 @@ function renderBackground(svg: SVGSVGElement, ns: string) {
   for (const slug of allSlugs) {
     const pos = positions[slug]
     if (!pos) continue
-    const c = document.createElementNS(ns, "circle")
-    c.setAttribute("cx", String(pos.x))
-    c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "2.5")
-    addTitle(c, ns, slug)
-    bgNodes.appendChild(c)
+    const r = nodeRadius(slug)
+    const g = document.createElementNS(ns, "g")
+    g.classList.add("trail-node")
+    g.setAttribute("data-slug", slug)
+    const hit = document.createElementNS(ns, "circle")
+    hit.classList.add("hit-target")
+    hit.setAttribute("cx", String(pos.x))
+    hit.setAttribute("cy", String(pos.y))
+    hit.setAttribute("r", String(Math.max(10, r + 5)))
+    const shape = createNodeShape(ns, pos, slug, r)
+    const isLandmark = landmarks.has(slug) && !excludedLandmarkSlugs.has(slug)
+    const label = createLabel(ns, pos, slug, r + 5, 3.5, isLandmark ? ["landmark-label"] : [])
+    addTitle(g, ns, slug)
+    g.appendChild(hit)
+    g.appendChild(shape)
+    g.appendChild(label)
+    bgNodes.appendChild(g)
   }
   svg.appendChild(bgNodes)
 }
@@ -252,51 +488,71 @@ function renderTrail(
   svg.querySelector(".visited-nodes")?.remove()
   svg.querySelector(".current-node")?.remove()
 
+  const visibleTrail = trail.slice(-(MAX_TRAIL_STEPS + 1))
+
   // Trail edges (all except the newest when animating)
-  const totalSteps = trail.length - 1
+  const totalSteps = visibleTrail.length - 1
   if (totalSteps > 0) {
     const trailEdges = document.createElementNS(ns, "g")
     trailEdges.classList.add("trail-edges")
     const edgeCount = animate ? totalSteps - 1 : totalSteps
     for (let i = 0; i < edgeCount; i++) {
-      const from = positions[trail[i]]
-      const to = positions[trail[i + 1]]
+      const from = positions[visibleTrail[i]]
+      const to = positions[visibleTrail[i + 1]]
       if (!from || !to) continue
       const line = document.createElementNS(ns, "line")
       line.setAttribute("x1", String(from.x))
       line.setAttribute("y1", String(from.y))
       line.setAttribute("x2", String(to.x))
       line.setAttribute("y2", String(to.y))
-      const recency = i / totalSteps
-      const opacity = 0.35 + recency * 0.55
-      line.style.opacity = String(opacity)
+      const stepsAgo = totalSteps - 1 - i
+      line.style.opacity = String(EDGE_OPACITIES[stepsAgo] ?? 0.1)
+      line.style.strokeWidth = String(EDGE_WIDTHS[stepsAgo] ?? 1.25)
       trailEdges.appendChild(line)
     }
     svg.appendChild(trailEdges)
   }
 
-  // Visited nodes
+  // Visited nodes (deduplicated to most recent visit, excluding current)
+  const latestVisitedIndex = new Map<string, number>()
+  for (let i = 0; i < visibleTrail.length - 1; i++) {
+    if (visibleTrail[i] !== currentSlug) {
+      latestVisitedIndex.set(visibleTrail[i], i)
+    }
+  }
+
   const visited = document.createElementNS(ns, "g")
   visited.classList.add("visited-nodes")
-  for (let i = 0; i < trail.length - 1; i++) {
-    const pos = positions[trail[i]]
+  for (const [visitedSlug, i] of latestVisitedIndex) {
+    const pos = positions[visitedSlug]
     if (!pos) continue
-    const c = document.createElementNS(ns, "circle")
-    c.setAttribute("cx", String(pos.x))
-    c.setAttribute("cy", String(pos.y))
-    c.setAttribute("r", "3")
-    const recency = i / totalSteps
-    const opacity = 0.4 + recency * 0.5
-    c.style.opacity = String(opacity)
-    addTitle(c, ns, trail[i])
-    visited.appendChild(c)
+    const stepsAgo = visibleTrail.length - 1 - i
+    const ageIdx = Math.min(stepsAgo - 1, NODE_OPACITIES.length - 1)
+    const r = Math.max(NODE_RADII[ageIdx], nodeRadius(visitedSlug))
+    const g = document.createElementNS(ns, "g")
+    g.classList.add("trail-node")
+    g.setAttribute("data-slug", visitedSlug)
+    const hit = document.createElementNS(ns, "circle")
+    hit.classList.add("hit-target")
+    hit.setAttribute("cx", String(pos.x))
+    hit.setAttribute("cy", String(pos.y))
+    hit.setAttribute("r", String(Math.max(10, r + 5)))
+    const shape = createNodeShape(ns, pos, visitedSlug, r)
+    shape.style.setProperty("--dot-opacity", String(NODE_OPACITIES[ageIdx]))
+    const label = createLabel(ns, pos, visitedSlug, r + 5, 3.5, ["visited-label"])
+    label.style.setProperty("--label-opacity", String(LABEL_OPACITIES[ageIdx] ?? 0))
+    addTitle(g, ns, visitedSlug)
+    g.appendChild(hit)
+    g.appendChild(shape)
+    g.appendChild(label)
+    visited.appendChild(g)
   }
   svg.appendChild(visited)
 
   const curPos = positions[currentSlug]
 
-  if (animate && trail.length >= 2) {
-    const from = positions[trail[trail.length - 2]]
+  if (animate && visibleTrail.length >= 2) {
+    const from = positions[visibleTrail[visibleTrail.length - 2]]
     if (from && curPos) {
       animateEdgeAndNode(svg, ns, from, curPos, currentSlug)
       return
@@ -305,15 +561,7 @@ function renderTrail(
 
   // Static current node (no animation)
   if (curPos) {
-    const cur = document.createElementNS(ns, "g")
-    cur.classList.add("current-node")
-    const c = document.createElementNS(ns, "circle")
-    c.setAttribute("cx", String(curPos.x))
-    c.setAttribute("cy", String(curPos.y))
-    c.setAttribute("r", "5")
-    addTitle(c, ns, currentSlug)
-    cur.appendChild(c)
-    svg.appendChild(cur)
+    svg.appendChild(createCurrentNode(ns, curPos, currentSlug, false))
   }
 }
 
@@ -329,7 +577,6 @@ function animateEdgeAndNode(
   const len = Math.sqrt(dx * dx + dy * dy)
   const duration = Math.min(MAX_EDGE_MS, Math.max(MIN_EDGE_MS, (len / EDGE_SPEED) * 1000))
 
-  // Create the growing edge
   const line = document.createElementNS(ns, "line")
   line.classList.add("trail-edge-growing")
   line.setAttribute("x1", String(from.x))
@@ -343,8 +590,11 @@ function animateEdgeAndNode(
   const start = performance.now()
 
   function step(now: number) {
+    if (!svg.isConnected) {
+      edgeRaf = null
+      return
+    }
     const t = Math.min(1, (now - start) / duration)
-    // ease-in-out
     const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
     const cx = from.x + dx * ease
     const cy = from.y + dy * ease
@@ -352,85 +602,155 @@ function animateEdgeAndNode(
     line.setAttribute("y2", String(cy))
 
     if (t < 1) {
-      requestAnimationFrame(step)
+      edgeRaf = requestAnimationFrame(step)
     } else {
-      // Edge done — show the node
+      edgeRaf = null
       line.classList.remove("trail-edge-growing")
-      const cur = document.createElementNS(ns, "g")
-      cur.classList.add("current-node", "current-node-animate")
-      const c = document.createElementNS(ns, "circle")
-      c.setAttribute("cx", String(to.x))
-      c.setAttribute("cy", String(to.y))
-      c.setAttribute("r", "5")
-      addTitle(c, ns, slug)
-      cur.appendChild(c)
-      svg.appendChild(cur)
+      svg.appendChild(createCurrentNode(ns, to, slug, true))
     }
   }
 
-  requestAnimationFrame(step)
+  edgeRaf = requestAnimationFrame(step)
+}
+
+// --- MCMC sampler (single control: local step with restart) ---
+
+function sampleNextSlug(currentSlug: string, trail: string[]): SimpleSlug | null {
+  if (allSlugs.length === 0) return null
+  const recent = new Set(trail)
+  const oneHop = [...(adjacency.get(currentSlug) ?? [])]
+  const unvisitedOneHop = oneHop.filter((s) => !recent.has(s))
+
+  // 85% local random-walk step along an unvisited edge
+  if (unvisitedOneHop.length > 0 && Math.random() < 0.85) {
+    const pick = unvisitedOneHop[Math.floor(Math.random() * unvisitedOneHop.length)]
+    return pick as SimpleSlug
+  }
+
+  // Try an unvisited 2-hop sibling half the time when restarting locally
+  if (oneHop.length > 0 && Math.random() < 0.5) {
+    const twoHop = new Set<string>()
+    for (const mid of oneHop) {
+      for (const cand of adjacency.get(mid) ?? []) {
+        if (cand !== currentSlug && !recent.has(cand) && !adjacency.get(currentSlug)?.has(cand)) {
+          twoHop.add(cand)
+        }
+      }
+    }
+    if (twoHop.size > 0) {
+      const arr = [...twoHop]
+      return arr[Math.floor(Math.random() * arr.length)] as SimpleSlug
+    }
+  }
+
+  // PageRank-weighted teleport across the typical set
+  const pool = allSlugs.filter((s) => s !== currentSlug && !recent.has(s))
+  const candidates = pool.length > 0 ? pool : allSlugs.filter((s) => s !== currentSlug)
+  if (candidates.length === 0) return null
+
+  const totalWeight = candidates.reduce((acc, s) => acc + (pageRankRaw[s] ?? 0.001), 0)
+  let r = Math.random() * totalWeight
+  for (const s of candidates) {
+    r -= pageRankRaw[s] ?? 0.001
+    if (r <= 0) return s as SimpleSlug
+  }
+  return candidates[candidates.length - 1] as SimpleSlug
 }
 
 // --- Render ---
 
-function render(trail: string[], currentSlug: string, isFirstRender: boolean, animate: boolean) {
-  const container = document.querySelector(".trail-map .trail-map-container") as HTMLElement
-  if (!container || !dataLoaded) return
+function render(trail: string[], currentSlug: string, isFirstRender: boolean, animate: boolean): boolean {
+  const container = document.querySelector(".trail-map .trail-map-container") as HTMLElement | null
+  if (!container || !dataLoaded) return false
+
+  cancelAnimations()
+  activeCurrentSlug = currentSlug
 
   const ns = "http://www.w3.org/2000/svg"
-
   let svg = container.querySelector("svg") as SVGSVGElement | null
-  const fresh = !svg
 
   if (!svg) {
     svg = document.createElementNS(ns, "svg")
     svg.setAttribute("width", "100%")
     svg.setAttribute("height", "100%")
     svg.classList.add("trail-map-svg")
+
+    svg.addEventListener("click", (e) => {
+      const node = (e.target as Element | null)?.closest("[data-slug]")
+      const targetSlug = node?.getAttribute("data-slug") as SimpleSlug | null
+      if (!targetSlug) return
+      const currentFull = getFullSlug(window)
+      if (targetSlug === simplifySlug(currentFull)) return
+      const targ = resolveRelative(currentFull, targetSlug)
+      window.spaNavigate(new URL(targ, window.location.toString()))
+    })
+
+    let hovered: string | null = null
+    svg.addEventListener("mouseover", (e) => {
+      const node = (e.target as Element | null)?.closest("[data-slug]")
+      const slug = node?.getAttribute("data-slug") ?? null
+      if (slug && slug !== hovered) {
+        hovered = slug
+        applyNeighborhoodHighlight(svg!, slug)
+      }
+    })
+    svg.addEventListener("mouseout", (e) => {
+      const related = (e.relatedTarget as Element | null)?.closest("[data-slug]")
+      const nextSlug = related?.getAttribute("data-slug") ?? null
+      if (nextSlug !== hovered) {
+        hovered = nextSlug
+        applyNeighborhoodHighlight(svg!, nextSlug ?? activeCurrentSlug)
+      }
+    })
+
     container.appendChild(svg)
   }
 
   svg.innerHTML = ""
-  renderBackground(svg, ns)
+  const visibleTrail = trail.slice(-(MAX_TRAIL_STEPS + 1))
+  const excludedLandmarkSlugs = new Set<string>([
+    currentSlug,
+    ...visibleTrail.slice(-3),
+  ])
+  renderBackground(svg, ns, excludedLandmarkSlugs)
 
   const shouldAnimate = animate && !isFirstRender
+  renderTrail(svg, ns, visibleTrail, currentSlug, shouldAnimate)
+  applyNeighborhoodHighlight(svg, currentSlug)
 
-  renderTrail(svg, ns, trail, currentSlug, shouldAnimate)
-
-  // Camera
+  // Camera — frame the entire garden cleanly inside the wide full-width band
   const gw = graphBBox.maxX - graphBBox.minX
   const gh = graphBBox.maxY - graphBBox.minY
+  const aspect =
+    container.clientWidth > 0 && container.clientHeight > 0
+      ? container.clientWidth / container.clientHeight
+      : 2.6
 
-  function computeTargetVB(pts: NodePos[]): ViewBox {
-    const bbox = computeBBox(pts, 80)
-    let w = Math.max(200, bbox.maxX - bbox.minX, gw * 0.45)
-    let h = Math.max(200, bbox.maxY - bbox.minY, gh * 0.45)
-    w = Math.min(w, gw)
-    h = Math.min(h, gh)
-    const cx = (bbox.minX + bbox.maxX) / 2
-    const cy = (bbox.minY + bbox.maxY) / 2
-    let vx = cx - w / 2
-    let vy = cy - h / 2
-    vx = Math.max(graphBBox.minX, Math.min(vx, graphBBox.maxX - w))
-    vy = Math.max(graphBBox.minY, Math.min(vy, graphBBox.maxY - h))
-    return { x: vx, y: vy, w, h }
+  function computeTargetVB(_pts: NodePos[]): ViewBox {
+    let w = gw
+    let h = gh
+    if (w / h < aspect) {
+      w = h * aspect
+    } else {
+      h = w / aspect
+    }
+    const cx = (graphBBox.minX + graphBBox.maxX) / 2
+    const cy = (graphBBox.minY + graphBBox.maxY) / 2
+    return { x: cx - w / 2, y: cy - h / 2, w, h }
   }
 
-  if (shouldAnimate && trail.length >= 2) {
-    // Camera follows the edge: start from the trail without the new node,
-    // end at the trail with the new node. Sync with the edge animation.
-    const prevPts = trail.slice(0, -1).map((s) => positions[s]).filter(Boolean) as NodePos[]
+  if (shouldAnimate && visibleTrail.length >= 2) {
+    const prevPts = visibleTrail.slice(0, -1).map((s) => positions[s]).filter(Boolean) as NodePos[]
     const startVB = computeTargetVB(prevPts)
-    const allPts = trail.map((s) => positions[s]).filter(Boolean) as NodePos[]
+    const allPts = visibleTrail.map((s) => positions[s]).filter(Boolean) as NodePos[]
     const endVB = computeTargetVB(allPts)
 
     currentVB = { ...startVB }
     targetVB = { ...endVB }
     svg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
 
-    // Sync camera with edge animation duration
-    const newFrom = positions[trail[trail.length - 2]]
-    const newTo = positions[trail[trail.length - 1]]
+    const newFrom = positions[visibleTrail[visibleTrail.length - 2]]
+    const newTo = positions[visibleTrail[visibleTrail.length - 1]]
     let camDuration = MIN_EDGE_MS
     if (newFrom && newTo) {
       const dx = newTo.x - newFrom.x
@@ -440,19 +760,28 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
     }
 
     const camStart = performance.now()
+    const targetSvg = svg
     function camStep(now: number) {
+      if (!targetSvg.isConnected) {
+        camRaf = null
+        return
+      }
       const t = Math.min(1, (now - camStart) / camDuration)
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
       currentVB.x = startVB.x + (endVB.x - startVB.x) * ease
       currentVB.y = startVB.y + (endVB.y - startVB.y) * ease
       currentVB.w = startVB.w + (endVB.w - startVB.w) * ease
       currentVB.h = startVB.h + (endVB.h - startVB.h) * ease
-      svg!.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
-      if (t < 1) requestAnimationFrame(camStep)
+      targetSvg.setAttribute("viewBox", `${currentVB.x} ${currentVB.y} ${currentVB.w} ${currentVB.h}`)
+      if (t < 1) {
+        camRaf = requestAnimationFrame(camStep)
+      } else {
+        camRaf = null
+      }
     }
-    requestAnimationFrame(camStep)
+    camRaf = requestAnimationFrame(camStep)
   } else {
-    const allPts = trail.map((s) => positions[s]).filter(Boolean) as NodePos[]
+    const allPts = visibleTrail.map((s) => positions[s]).filter(Boolean) as NodePos[]
     targetVB = computeTargetVB(allPts)
     if (isFirstRender) {
       currentVB = { ...targetVB }
@@ -461,6 +790,8 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
       tweenViewBox(svg)
     }
   }
+
+  return true
 }
 
 // --- Nav handler ---
@@ -485,7 +816,7 @@ document.addEventListener("nav", async () => {
     }
   } else if (backtracking) {
     trail = getTrail()
-    const idx = trail.indexOf(slug)
+    const idx = trail.lastIndexOf(slug)
     if (idx !== -1) {
       trail.length = idx + 1
     } else {
@@ -501,6 +832,10 @@ document.addEventListener("nav", async () => {
     }
   }
 
+  if (trail.length > MAX_TRAIL_STEPS + 1) {
+    trail = trail.slice(-(MAX_TRAIL_STEPS + 1))
+  }
+
   saveTrail(trail)
   setTrailInURL(trail)
 
@@ -510,12 +845,22 @@ document.addEventListener("nav", async () => {
       allSlugs = []
       allEdges = []
 
+      const keptSlugs = new Set<string>()
       for (const [k, v] of Object.entries(data)) {
+        if ((v.content ?? "").trim().length < MIN_STUB_CHARS) continue
         const src = simplifySlug(k as FullSlug)
+        keptSlugs.add(src)
         allSlugs.push(src)
         if (v.title) titles[src] = v.title
+      }
+
+      for (const [k, v] of Object.entries(data)) {
+        const src = simplifySlug(k as FullSlug)
+        if (!keptSlugs.has(src)) continue
         for (const link of v.links ?? []) {
-          allEdges.push({ source: src, target: link })
+          if (keptSlugs.has(link)) {
+            allEdges.push({ source: src, target: link })
+          }
         }
       }
 
@@ -529,9 +874,15 @@ document.addEventListener("nav", async () => {
         setCachedLayout(contentHash, positions)
       }
 
+      const metrics = computeGraphMetrics(allSlugs, allEdges, positions)
+      adjacency = metrics.adj
+      pageRankRaw = metrics.prRaw
+      pageRankNorm = metrics.prNorm
+      landmarks = metrics.landmarkSet
+
       graphBBox = computeBBox(
         allSlugs.map((s) => positions[s]).filter(Boolean) as NodePos[],
-        20,
+        28,
       )
 
       dataLoaded = true
@@ -540,6 +891,29 @@ document.addEventListener("nav", async () => {
     }
   }
 
-  render(trail, slug, firstRender, animate)
-  firstRender = false
+  // Wire single MCMC sample button
+  const sampleBtn = document.querySelector(".trail-map .trail-sample-btn") as HTMLButtonElement | null
+  function onSampleClick() {
+    const pick = sampleNextSlug(slug, trail)
+    if (!pick) return
+    const targ = resolveRelative(getFullSlug(window), pick)
+    window.spaNavigate(new URL(targ, window.location.toString()))
+  }
+  sampleBtn?.addEventListener("click", onSampleClick)
+
+  // Defer past Quartz's unawaited async micromorph(document.body, html.body)
+  cancelAnimations()
+  pendingRenderRaf = requestAnimationFrame(() => {
+    pendingRenderRaf = null
+    if (render(trail, slug, firstRender, animate)) {
+      firstRender = false
+    }
+  })
+
+  window.addCleanup(() => {
+    cancelAnimations()
+    sampleBtn?.removeEventListener("click", onSampleClick)
+    const container = document.querySelector(".trail-map .trail-map-container")
+    if (container) container.innerHTML = ""
+  })
 })

@@ -57,3 +57,6 @@ samples
 ```python
 prior_sampler(Y_rv, mu_rv).run(rng_key, 1000, {a_tt: 1.})
 ```
+
+([[blackjax|Blackjax]] · [[aesara|Aesara]] · [[aeppl|AePPL]])
+

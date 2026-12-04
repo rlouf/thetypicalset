@@ -9,6 +9,9 @@ aliases:
 Sequence sampling can be seen as a random walk on a graph. Describe this. Many algorithms can be understood as graph walks.
 
 - [[beam_search|Beam Search]]
-- [[multinomial_sampling|Multinomial sampling]]
-- [[greedy_search|Greedy Search]]
-- [[smc_sampling|SMC sampling]]
+- Multinomial sampling
+- Greedy Search
+- SMC sampling
+
+([[sequence_generation|Sequence generation]] · [[uncertainty_in_language_model|Uncertainty in language model]])
+

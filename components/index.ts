@@ -25,6 +25,9 @@ import Flex from "./Flex"
 import ConditionalRender from "./ConditionalRender"
 import TrailPanel from "./TrailPanel"
 import TrailMap from "./TrailMap"
+import TopNav from "./TopNav"
+import GardenMeta from "./GardenMeta"
+import GardenLinks from "./GardenLinks"
 
 export {
   ArticleTitle,
@@ -54,4 +57,7 @@ export {
   ConditionalRender,
   TrailPanel,
   TrailMap,
+  TopNav,
+  GardenMeta,
+  GardenLinks,
 }

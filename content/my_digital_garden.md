@@ -18,7 +18,7 @@ Wherever we are in the garden we should be able to pull its map, the network of 
 
 ![[img/explore-notes-global.svg]]
 
-We use the [PageRank algorithm](https://en.wikipedia.org/wiki/PageRank) to determine the size of the nodes: this measure of centrality will naturally highlight summary notes (such as "[[gaussian_process|Gaussian process]]" or "[[chess|Chess]]") *as links to and from these notes accumulate*.
+We use the [PageRank algorithm](https://en.wikipedia.org/wiki/PageRank) to determine the size of the nodes: this measure of centrality will naturally highlight summary notes (such as "[[gaussian_process|Gaussian process]]" or "[[bayesian_statistics|Bayesian statistics]]") *as links to and from these notes accumulate*.
 
 Instead of using tags to infer topics we can use a *community detection algorithm* to infer which nodes are conceptually related. For instance we can color nodes based on the community to which they belong. A decent force-based graph layout should separate the communities spatially on the page.
 

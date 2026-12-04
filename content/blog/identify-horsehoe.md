@@ -26,13 +26,14 @@ Y_rv = srng.nbinom(h_tt, p)
 
 Remember that the horseshoe prior is mathematically defined as:
 
-```
-\begin{align*}
-  \tau &\sim \operatorname{HalfCauchy}(0, 1)\\
-  \lambda_{j} &\sim \operatorname{HalfCauchy}(0, 1)\quad j \in \left[1,\dots, k\right]\\
-  \beta_{j} &\sim \operatorname{Normal}(0, \tau \;\lambda_{j})\quad j \in \left[1,\dots, k\right]\\
-\end{align*}
-```
+$$
+\begin{aligned}
+\tau &\sim \operatorname{HalfCauchy}(0, 1)\\
+\lambda_{j} &\sim \operatorname{HalfCauchy}(0, 1)\quad j \in \left[1,\dots, k\right]\\
+\beta_{j} &\sim \operatorname{Normal}(0, \tau \;\lambda_{j})\quad j \in \left[1,\dots, k\right]
+\end{aligned}
+$$
+
 We would like to be able to tell whether the model that the graph implements contains a horseshoe prior, and if so return the variables that represent $\lambda$ and $\tau$. We start by define a horseshoe pattern against which we are going to try to match the model, using [unification](https://github.com/pythological/unification)'s logic variables and [etuples](https://github.com/pythological/etuples)' emulation of S-expressions:
 
 ```python

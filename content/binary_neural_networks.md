@@ -9,7 +9,7 @@ These are neural networks where each weight can only take two values: \$Î¸~i~ âˆ
 Here are a few questions to start:
 
 - Can I *binarize* training weights? If so, is there a universal recipe?
-- How is performance (in terms of accuracy, etc) affected by binarization? I would like to binarize the weights for [[stable_diffusion|Stable Diffusion]] for insta.ce
+- How is performance (in terms of accuracy, etc) affected by binarization? I would like to binarize the weights for Stable Diffusion for insta.ce
 
 Computers only operate using logic operations: AND, OR, XOR, etc. so *any* neural network (even with continous weights) can be interpreted as a series of logic gates. This is **trivially** true, and not very interesting. *But* can't binary neural networks be represented as logic gates?
 
