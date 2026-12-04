@@ -11,7 +11,7 @@ tags:
 
 Open almost any coding agent in your terminal today and it takes over the screen. It streams every `Read` and `Grep`, scrolls walls of diffs faster than you can actually read them, and interrupts you every ten seconds with `[Allow / Deny]` when you don't use auto mode.
 
-That verbosity is about trust. Today's agents put safety in the UI: when an agent runs directly on your laptop with access to `~/.ssh`, environment secrets, and the internet, your eyeballs are the firewall. The TUI has to show you every command and every diff because nothing else is stopping it.
+[[ui-verbosity-compensates-for-missing-isolation|That verbosity is about trust]]. Today's agents put safety in the UI: when an agent runs directly on your laptop with access to `~/.ssh`, environment secrets, and the internet, your eyeballs are the firewall. The TUI has to show you every command and every diff because nothing else is stopping it.
 
 Computing has been here before, every time isolation lagged behind capability. On 1960s mainframes before hardware memory protection, operators stared at *blinkenlights* (rows of register and address lamps) with a finger near the `HALT` switch, ready to kill a runaway job before it overwrote core memory. The same reflex moved onto screens: ops teams babysat scrolling batch consoles and live `tail -f` deploys ready to hit `Ctrl-C`, while pre-sandbox desktop firewalls and Windows Vista's UAC threw `[Allow / Deny]` modals at every socket and privileged call until approval fatigue trained everyone to click through blindly. These interfaces went quiet when the boundary moved down into hardware and the OS: MMUs, process isolation, and real sandboxes.
 
@@ -50,7 +50,7 @@ You could do that without the `ansi` machinery, nothing special here. But compre
 
 Every remote or containerized sandbox hits the control wall. The agent runs safely with zero permission prompts until it hits an interactive CLI (`git rebase -i`, `cargo insta review`, `gdb`, `psql`) or gets stuck on a 500-line test failure. At that point, your only choices are coaching it slowly over five turns of chat or killing the container and losing its shell state.
 
-To solve this you need the Unix counterpart: don't single-step, attach.
+To solve this you need the Unix counterpart: [[attach-dont-single-step-agents|don't single-step, attach]].
 
 ---
 
