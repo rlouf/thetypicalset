@@ -211,12 +211,11 @@ Treating prompts as a strict Merkle DAG isn't free. Two trade-offs show up quick
 
 ## Takeaway
 
-Git didn't win because of its CLI, and Nix and Bazel didn't change builds because of their config syntax. They won because immutable content-addressed objects plus hermetic derivations made every workflow above them composable, cacheable, and verifiable:
+Every hard debugging session with an agent starts by separating two questions: *did the model fail despite a good prompt, or did it fail because the prompt was wrong?*
 
-| Classic Computing Idea | Modern Agent Friction | What Changed in `ansi` |
-| :---- | :---- | :---- |
-| **Git Merkle DAG (`Object` + `Ref`)** | Mutable `messages = []`, 1.6 MB duplicated logs, deep-copied branches. | Automatic structural sharing across 40 steps, decoupled `BlobStore`, free Best-of-N branching. |
-| **Nix & Bazel hermetic builds (`Derivation` + pure compiler)** | Silent KV-cache busts, SQLite crash surgery, prod vs. eval prompt skew, lying logs. | Pure 4-stage `build_prompt` → provable prefix hits, compile-time crash repair, `TraceBatch` as return value. |
+When prompt assembly is an imperative loop mutating `messages = []` in place, you can never cleanly tell them apart. You reconstruct what the model probably saw from logs that drift from the wire, blame the model when the bug was in truncation or caching, and bolt on observability dashboards to cope with a data model that throws away its own history.
+
+Borrowing Git's object graph and Nix's hermetic derivations removes the harness from the list of suspects. A transcript tells you what the model said; a content-addressed prompt graph tells you what you did to make it say that. Once every prompt is an immutable value built by a pure compiler, KV-cache checks, crash recovery, eval parity, and branching stop being separate subsystems to maintain and fall out of the same small data model.
 
 Once every prompt component has a stable `b3:` address and every compaction is a lossless `Derivation`, we don't have to keep this graph hidden inside the host.
 
