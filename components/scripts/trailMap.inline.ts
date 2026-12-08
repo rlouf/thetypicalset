@@ -70,6 +70,29 @@ function hashString(s: string): string {
   return String(h)
 }
 
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+const TOKEN_LEN = 4
+const TOKEN_SPACE = Math.pow(62, TOKEN_LEN) // 14,776,336
+
+function slugToken(slug: string): string {
+  // FNV-1a 32-bit + avalanche mix -> 4 alphanumeric base62 chars
+  let h = 0x811c9dc5
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  let v = (h >>> 0) % TOKEN_SPACE
+  let out = ""
+  for (let i = 0; i < TOKEN_LEN; i++) {
+    out = BASE62[v % 62] + out
+    v = Math.floor(v / 62)
+  }
+  return out
+}
+
 function getTrail(): string[] {
   try {
     return JSON.parse(sessionStorage.getItem(TRAIL_KEY) ?? "[]")
@@ -82,16 +105,32 @@ function saveTrail(trail: string[]) {
 }
 
 function getTrailFromURL(): string[] | null {
-  const params = new URL(window.location.href).searchParams.getAll("trail")
-  return params.length > 0 ? params : null
+  const params = new URL(window.location.href).searchParams
+  const compact = params.get("t")
+  if (compact && compact.length >= TOKEN_LEN && compact.length % TOKEN_LEN === 0) {
+    const decoded: string[] = []
+    for (let i = 0; i < compact.length; i += TOKEN_LEN) {
+      const slug = tokenToSlug.get(compact.slice(i, i + TOKEN_LEN))
+      if (slug) decoded.push(slug)
+    }
+    if (decoded.length > 0) return decoded
+  }
+  // Backwards compatibility with legacy ?trail=... URLs
+  const legacy = params.getAll("trail")
+  return legacy.length > 0 ? legacy : null
 }
 function setTrailInURL(trail: string[]) {
   const url = new URL(window.location.href)
   url.searchParams.delete("trail")
-  for (let i = 0; i < trail.length - 1; i++) {
-    url.searchParams.append("trail", trail[i])
+  url.searchParams.delete("t")
+  if (trail.length > 1) {
+    const encoded = trail.slice(0, -1).map(slugToken).join("")
+    url.searchParams.set("t", encoded)
   }
-  history.replaceState(history.state, "", url.toString())
+  const next = url.toString()
+  if (next !== window.location.href) {
+    history.replaceState(history.state, "", next)
+  }
 }
 
 // --- Layout & Graph Metrics ---
@@ -302,12 +341,14 @@ let adjacency = new Map<string, Set<string>>()
 let pageRankRaw: Record<string, number> = {}
 let pageRankNorm: Record<string, number> = {}
 let landmarks = new Set<string>()
+let tokenToSlug = new Map<string, string>()
 let graphBBox = { minX: -100, minY: -100, maxX: 100, maxY: 100 }
 let dataLoaded = false
 let initialized = false
 let firstRender = true
 let backtracking = false
 let activeCurrentSlug = ""
+let navSeq = 0
 
 window.addEventListener("popstate", () => {
   backtracking = true
@@ -797,8 +838,82 @@ function render(trail: string[], currentSlug: string, isFirstRender: boolean, an
 // --- Nav handler ---
 
 document.addEventListener("nav", async () => {
+  const mySeq = ++navSeq
   const fullSlug = getFullSlug(window)
   const slug = simplifySlug(fullSlug)
+
+  if (!dataLoaded) {
+    try {
+      const data: Record<string, ContentDetails> = await fetchData
+      if (!dataLoaded) {
+        allSlugs = []
+        allEdges = []
+        tokenToSlug.clear()
+        const registerSlug = (s: string) => {
+          tokenToSlug.set(slugToken(s), s)
+        }
+        registerSlug("/")
+        registerSlug("tags/")
+
+        const keptSlugs = new Set<string>()
+        for (const [k, v] of Object.entries(data)) {
+          const src = simplifySlug(k as FullSlug)
+          registerSlug(src)
+          let slash = src.indexOf("/")
+          while (slash > 0) {
+            registerSlug(src.slice(0, slash + 1))
+            slash = src.indexOf("/", slash + 1)
+          }
+          for (const tag of v.tags ?? []) {
+            registerSlug(`tags/${tag}`)
+          }
+
+          if ((v.content ?? "").trim().length < MIN_STUB_CHARS) continue
+          keptSlugs.add(src)
+          allSlugs.push(src)
+          if (v.title) titles[src] = v.title
+        }
+
+        for (const [k, v] of Object.entries(data)) {
+          const src = simplifySlug(k as FullSlug)
+          if (!keptSlugs.has(src)) continue
+          for (const link of v.links ?? []) {
+            if (keptSlugs.has(link)) {
+              allEdges.push({ source: src, target: link })
+            }
+          }
+        }
+
+        const contentHash = hashString(allSlugs.slice().sort().join(","))
+        const cached = getCachedLayout(contentHash)
+
+        if (cached) {
+          positions = cached
+        } else {
+          positions = computeLayout(allSlugs, allEdges)
+          setCachedLayout(contentHash, positions)
+        }
+
+        const metrics = computeGraphMetrics(allSlugs, allEdges, positions)
+        adjacency = metrics.adj
+        pageRankRaw = metrics.prRaw
+        pageRankNorm = metrics.prNorm
+        landmarks = metrics.landmarkSet
+
+        graphBBox = computeBBox(
+          allSlugs.map((s) => positions[s]).filter(Boolean) as NodePos[],
+          28,
+        )
+
+        dataLoaded = true
+      }
+    } catch {
+      return
+    }
+  }
+
+  if (mySeq !== navSeq) return
+  tokenToSlug.set(slugToken(slug), slug)
 
   let trail: string[]
   let animate = false
@@ -807,7 +922,7 @@ document.addEventListener("nav", async () => {
     initialized = true
     const urlTrail = getTrailFromURL()
     if (urlTrail !== null) {
-      trail = [...urlTrail, slug]
+      trail = urlTrail[urlTrail.length - 1] === slug ? [...urlTrail] : [...urlTrail, slug]
     } else {
       trail = getTrail()
       if (trail.length === 0 || trail[trail.length - 1] !== slug) {
@@ -838,58 +953,6 @@ document.addEventListener("nav", async () => {
 
   saveTrail(trail)
   setTrailInURL(trail)
-
-  if (!dataLoaded) {
-    try {
-      const data: Record<string, ContentDetails> = await fetchData
-      allSlugs = []
-      allEdges = []
-
-      const keptSlugs = new Set<string>()
-      for (const [k, v] of Object.entries(data)) {
-        if ((v.content ?? "").trim().length < MIN_STUB_CHARS) continue
-        const src = simplifySlug(k as FullSlug)
-        keptSlugs.add(src)
-        allSlugs.push(src)
-        if (v.title) titles[src] = v.title
-      }
-
-      for (const [k, v] of Object.entries(data)) {
-        const src = simplifySlug(k as FullSlug)
-        if (!keptSlugs.has(src)) continue
-        for (const link of v.links ?? []) {
-          if (keptSlugs.has(link)) {
-            allEdges.push({ source: src, target: link })
-          }
-        }
-      }
-
-      const contentHash = hashString(allSlugs.slice().sort().join(","))
-      const cached = getCachedLayout(contentHash)
-
-      if (cached) {
-        positions = cached
-      } else {
-        positions = computeLayout(allSlugs, allEdges)
-        setCachedLayout(contentHash, positions)
-      }
-
-      const metrics = computeGraphMetrics(allSlugs, allEdges, positions)
-      adjacency = metrics.adj
-      pageRankRaw = metrics.prRaw
-      pageRankNorm = metrics.prNorm
-      landmarks = metrics.landmarkSet
-
-      graphBBox = computeBBox(
-        allSlugs.map((s) => positions[s]).filter(Boolean) as NodePos[],
-        28,
-      )
-
-      dataLoaded = true
-    } catch {
-      return
-    }
-  }
 
   // Wire single MCMC sample button
   const sampleBtn = document.querySelector(".trail-map .trail-sample-btn") as HTMLButtonElement | null
