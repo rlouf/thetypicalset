@@ -5,7 +5,7 @@ tags:
   - advent-of-harnesses
 ---
 
-*The Advent of Harnesses — **Part 2 of 7** (Dec 4) · Previous: [[blog/one-tool-everything-is-a-file|Everything Is a File]]*
+*The Advent of Harnesses — **Part 2 of 7** (Dec 4) · Previous: [[blog/one-tool-everything-is-a-file|Everything Is a File]] · Next: [[blog/git-nix-bazel-for-prompts|Git, Nix, and Bazel for Prompts]]*
 
 ---
 
@@ -155,7 +155,7 @@ Compressing the CLI and co-driving a live shell introduce four real trade-offs:
 
 Let's be honest, I didn't come to this thanks to my knowledge of computer history. Compressing the CLI started as an aesthetic preference, and attaching on demand became a necessity. But it's always good to remind ourselves: nothing new under the sun, the problems of yesterday are the problems of tomorrow.
 
-There is still one element missing, though. Compressing forty tool calls down to a single line (`✓ 7 steps · /show 12 for details`) is only viable if the durable record underneath is complete, reproducible, and verifiable. In Part 3 we will drop below the shell and filesystem and look into how `ansi` handles prompts and conversation traces.
+There is still one element missing, though. Compressing forty tool calls down to a single line (`✓ 7 steps · /show 12 for details`) is only viable if the durable record underneath is complete, reproducible, and verifiable. In [[blog/git-nix-bazel-for-prompts|Part 3: Git, Nix, and Bazel for Prompts]], we drop below the shell and filesystem and look into how `ansi` handles prompts and conversation traces.
 
 ---
 
