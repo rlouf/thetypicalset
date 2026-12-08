@@ -249,7 +249,7 @@ In Plan 9, `import` mounted a directory from another machine straight into your 
 * Need a subagent running on a cloud microVM or CI cluster? Mount it under `/agents/`; waiting for its answer is still `cat`.
 * Need a human's local shell to borrow an agent's authenticated plugin without exporting tokens? Attach to the same 9P socket with a scoped lease.
 
-Every credential stays pinned to the host that owns each service, and the model's interface never changes: one tool (`bash`), one `/` tree. (When you combine this with content-addressed context from Part 3, your laptop, GPU server, and cloud runners collapse into a single federated operating system. We'll unpack how far that goes in Part 7.)
+Every credential stays pinned to the host that owns each service, and the model's interface never changes: one tool (`bash`), one `/` tree. (When you combine this with content-addressed context from [[blog/git-nix-bazel-for-prompts|Part 3]], your laptop, GPU server, and cloud runners collapse into a single federated operating system. We'll unpack how far that goes in Part 7.)
 
 ---
 
