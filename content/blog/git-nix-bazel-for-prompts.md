@@ -213,13 +213,11 @@ Treating prompts as a strict Merkle DAG isn't free. Two trade-offs show up quick
 
 Every hard debugging session with an agent starts by separating two questions: *did the model fail despite a good prompt, or did it fail because the prompt was wrong?*
 
-When prompt assembly is an imperative loop mutating `messages = []` in place, you can never cleanly tell them apart. You reconstruct what the model probably saw from logs that drift from the wire, blame the model when the bug was in truncation or caching, and bolt on observability dashboards to cope with a data model that throws away its own history.
+When prompt assembly is a loop mutating `messages = []` in place, you can never cleanly tell them apart. You reconstruct what the model probably saw from logs that drift from the wire, blame the model when the bug was in truncation or caching, and bolt on observability dashboards.
 
-Borrowing Git's object graph and Nix's hermetic derivations removes the harness from the list of suspects. A transcript tells you what the model said; a content-addressed prompt graph tells you what you did to make it say that. Once every prompt is an immutable value built by a pure compiler, KV-cache checks, crash recovery, eval parity, and branching stop being separate subsystems to maintain and fall out of the same small data model.
+Borrowing Git's object graph and Nix's derivations removes the harness from the list of suspects. A transcript tells you what the model said; a content-addressed prompt graph tells you what you did to make it say that. Once every prompt is an immutable value built by a compiler, KV-cache checks, crash recovery, eval parity, and branching stop being separate subsystems to maintain and fall out of the same small data model.
 
-Once every prompt component has a stable `b3:` address and every compaction is a lossless `Derivation`, we don't have to keep this graph hidden inside the host.
-
-In Part 4 (*Context as Virtual Memory*), we combine [[blog/one-tool-everything-is-a-file|Part 1's 9P filesystem]] with this content-addressed prompt graph and mount `/context/` inside the VM so the agent can inspect, pin, compact, and page back its own working memory.
+In **Part 4** we combine [[blog/one-tool-everything-is-a-file|Part 1's 9P filesystem]] with this content-addressed prompt graph and mount `/context/` inside the VM so the agent can inspect, pin, compact, and page back its own working memory.
 
 ---
 
