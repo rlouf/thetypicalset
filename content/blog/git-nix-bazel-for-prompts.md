@@ -1,5 +1,5 @@
 ---
-title: "Git, Nix, and Bazel for Prompts"
+title: "Git, Nix and Bazel, and prompts"
 date: 2026-12-08
 tags:
   - advent-of-harnesses
