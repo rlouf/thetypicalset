@@ -51,16 +51,16 @@ Look at how a single model call maps onto those immutable primitives:
 
 ```mermaid
 flowchart BT
-    Sys["Object: system_prompt\nb3:1a04..."]
-    Tools["Object: tool_descriptor_set\nb3:2b9c..."]
-    Raw["Object: tool_result (raw 18 KB)\nb3:7e41..."]
-    Stub["Object: compacted_context (stub)\nb3:c908..."]
-    Obj["Object: user_message\nb3:5f11..."]
-    Prompt["Object: prompt (ansi.prompt.v2)\nb3:f3a2...\ndata.payload_address = b3:99ab..."]
-    Build("Derivation: PromptBuilder\nparams: {model, thinking, max_tokens}")
-    Reply["Object: assistant_message\nb3:d40e..."]
+    Sys["Object: system_prompt<br/>b3:1a04..."]
+    Tools["Object: tool_descriptor_set<br/>b3:2b9c..."]
+    Raw["Object: tool_result (raw 18 KB)<br/>b3:7e41..."]
+    Stub["Object: compacted_context (stub)<br/>b3:c908..."]
+    Obj["Object: user_message<br/>b3:5f11..."]
+    Prompt["Object: prompt (ansi.prompt.v2)<br/>b3:f3a2...<br/>data.payload_address = b3:99ab..."]
+    Build("Derivation: PromptBuilder<br/>params: {model, thinking, max_tokens}")
+    Reply["Object: assistant_message<br/>b3:d40e..."]
 
-    Raw -. "Derivation\nproducer: PromptStructuralTrim:v1" .-> Stub
+    Raw -.->|"Derivation<br/>producer: PromptStructuralTrim:v1"| Stub
     Sys --> Build
     Tools --> Build
     Stub --> Build
@@ -126,11 +126,11 @@ In most harnesses, prompt assembly is a soup of side effects. It is hard to reas
 
 ```mermaid
 flowchart LR
-    In["Immutable Inputs\nPromptInput + PromptEnvironment\n(cwd, calendar_date)"]
-    FE["1. Frontend & Repair\ntimeline.rs + system.rs\n(slice boundaries, repair\nunanswered tool calls)"]
-    IR["2. Typed IR\nVec<PromptComponent>\n(each hashed to b3:...)"]
-    Opt["3. IR Passes\ncompaction.rs\n(StructuralTrim, DropOldest,\nAgentCompaction + Derivations)"]
-    Out["4. Backend Lowering\nModelInput → OpenAI /\nAnthropic / Codex wire format"]
+    In["Immutable Inputs<br/>PromptInput + PromptEnvironment<br/>(cwd, calendar_date)"]
+    FE["(1) Frontend & Repair<br/>timeline.rs + system.rs<br/>(slice boundaries, repair<br/>unanswered tool calls)"]
+    IR["(2) Typed IR<br/>Vec#lt;PromptComponent#gt;<br/>(each hashed to b3:...)"]
+    Opt["(3) IR Passes<br/>compaction.rs<br/>(StructuralTrim, DropOldest,<br/>AgentCompaction + Derivations)"]
+    Out["(4) Backend Lowering<br/>ModelInput → OpenAI /<br/>Anthropic / Codex wire format"]
 
     In --> FE --> IR --> Opt --> Out
 ```
