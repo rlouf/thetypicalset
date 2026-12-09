@@ -57,17 +57,18 @@ Two (real, anonymized) experiments on `tau2-bench` show what we learned from the
 
 ---
 
-## Experiment #1: Higher `pass^1`, Half the Reliable Tasks
+## Experiment #1: Which Agent to Ship Depends on Your Loss Function
 
-In Experiment #1 (`tau2-bench`, $N = 20 \times 4$), we compare two agents with similar `pass^1` but different `pass^4`: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`).
+In Experiment #1 (`tau2-bench`, $N = 20 \times 4$), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`).
 
 ![[blog/img/pass-k-exp1-survival.png]]
 
-Panel A plots the posterior reliability survival curve $C(\tau) = P(p_t \ge \tau)$ from the Beta-Binomial model. The curves **cross**:
+A fair reaction is: *"Easy—just ship the higher `pass^4`."* The problem is that neither agent is universally better. Panel A plots the posterior reliability survival curve $C(\tau) = P(p_t \ge \tau)$ from the Beta-Binomial model, and the curves **cross** around $\tau \approx 0.60$:
 
-- At low thresholds, Agent A reaches far more tasks (**69%** vs. **39%** at $\tau = 0.10$), which is why it wins `pass^1` and crushes Agent B on `pass@4`.
-- Look at Panel B to see why: **52%** of Agent A's tasks sit in the flaky interior ($\rho = 0.53$ `[0.29, 0.76]`). Agent B sits right at the sharp capability boundary ($\rho = 0.95$ `[0.81, 1.00]`, only **5%** flaky).
-- Above $\tau \approx 0.60$, Agent B takes over—delivering nearly **2× as many SLA-ready tasks** at $\tau = 0.90$ (**33.5%** `[14.9%, 53.9%]` vs. **17.4%** `[2.6%, 38.0%]`).
+- **If retries are cheap and verifiable** (you live at low $\tau$), **Agent A is the better model**: it solves roughly **69%** of tasks at least occasionally ($\tau = 0.10$) versus **39%** for Agent B. Blindly picking higher `pass^4` throws away a lot of reachable capability.
+- **If actions are unattended or irreversible** (you live at high $\tau$), **Agent B wins**: at an SLA bar of $\tau = 0.90$, it clears nearly twice as many tasks (**33.5%** `[14.9%, 53.9%]` vs. **17.4%** `[2.6%, 38.0%]`)—though notice how wide those bands still are on 20 tasks, something a bare `35% vs. 25%` hides.
+
+Panel B also gives two different training prescriptions rather than a single ranking. Agent A is **variance-limited** (52% flaky, $\rho = 0.53$ `[0.29, 0.76]`): the capability is already there, so reducing variance has high leverage. Agent B is **coverage-limited** (5% flaky, $\rho = 0.95$ `[0.81, 1.00]`): it has already hit a sharp boundary, so further stabilization won't help—it needs new capability.
 
 Watch the dashed line in Panel A too. On sharply bimodal counts like `[13, 0, 0, 0, 7]` (or `[13, 0, 0, 1, 6]`), it is tempting to fit a **Zero-Inflated Beta-Binomial** by marginal MLE to separate "unsolvable" ($\pi_0$) from "in-scope" ($\operatorname{Beta}(\alpha, \beta)$). Don't: $\operatorname{Beta}(\alpha, \beta)$ is already U-shaped whenever $\alpha, \beta < 1$, confounding $\pi_0$ with the left tail, and whenever the positive counts lack overdispersion relative to a [[binomial_distribution|Binomial]], MLE pushes $\kappa \to \infty$—collapsing the survival curve into a vertical cliff at `100%` reliability with zero uncertainty. A plain two-parameter Beta-Binomial fit by full Bayes handles bimodality cleanly and keeps intervals honest.
 
