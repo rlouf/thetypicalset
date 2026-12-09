@@ -26,7 +26,7 @@ Maybe everybody knows that already, so read them as personal notes.
 
 ## The Model
 
-The generative story is as simple as it gets.
+The modeling is as simple as it gets.
 
 Suppose we evaluate an agent on $T$ tasks, running $n$ independent trials per task. Each task $t$ has some unknown true success probability $p_t \in [0, 1]$, and our $n$ trials are just $n$ coin flips with bias $p_t$:
 
@@ -34,7 +34,7 @@ $$
 c_t \mid p_t \sim \operatorname{Binomial}(n, p_t)
 $$
 
-Instead of squashing the benchmark into a single pass rate or an arbitrary 4th power, we ask: *what distribution did those per-task probabilities $p_t$ come from?*
+We ask: *what distribution did those per-task probabilities $p_t$ come from?*
 
 **For one agent at a time**, we put a [[beta_distribution|Beta prior]] on $p_t$, written in terms of two numbers that actually mean something operationally:
 
@@ -43,7 +43,7 @@ p_t \sim \operatorname{Beta}\!\left(\bar{p}\kappa,\; (1 - \bar{p})\kappa\right),
 $$
 
 - **$\bar{p}$ is average capability:** how often the agent succeeds on a typical task (what `pass^1` estimates).
-- **$\rho$ is the intraclass correlation (sharpness vs. flakiness):** the share of outcome randomness that lives *between* tasks rather than *within* a task. When $\rho$ is small, every task has roughly the same mediocre success rate—the agent is flaky everywhere. As $\rho$ approaches $1$, the Beta bends into a U-shape, piling tasks near $0$ and $1$: a sharp capability boundary where the tasks the agent can solve, it solves reliably.
+- **$\rho$ is the intraclass correlation (sharpness vs. flakiness):** the share of outcome randomness that lives *between* tasks rather than *within* a task. When $\rho$ is small, every task has roughly the same mediocre success rate i.e. the agent is flaky everywhere. As $\rho$ approaches $1$, the Beta bends into a U-shape, piling tasks near $0$ and $1$.
 
 **When comparing two agents $A$ and $B$ on the same $T$ tasks**, we should not throw away the pairing. Moving each task's probabilities to the log-odds scale ($\eta_{a, t} = \operatorname{logit}(p_{a, t})$), we let every task draw a correlated pair:
 
@@ -53,19 +53,17 @@ $$
 
 Again, every parameter answers a concrete training question: $\mu_a$ is agent $a$'s baseline ability, $\sigma_a$ is how sharply it separates solvable from unsolvable tasks (small $\sigma_a$ = flaky middle, large $\sigma_a$ = sharp boundary), and the correlation $R_{AB}$ tells us whether Agent $B$ is solving the *same* tasks as Agent $A$ or reshuffling them. Most usefully for training, the posterior over each task's shift $\Delta p_t = p_{B, t} - p_{A, t}$ tells us which tasks got fixed—and which quietly broke.
 
-With only 20 tasks per split, hyperparameter uncertainty is most of the uncertainty, so we fit both models by full Bayes (NUTS in NumPyro; zero divergences and $\hat{R} \le 1.002$ below) rather than plug-in MLE.
-
-Two (real, anonymized) experiments on `tau2-bench` show what we learned from the model that we couldn’t have from `pass^k`.
+Two (real, anonymized) experiments on `tau2-bench` show what we learned from the model that we couldn’t have from `pass^k`. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
 
 ---
 
 ## Experiment #1: Higher `pass^1`, Half the Reliable Tasks
 
-In Experiment #1 (`tau2-bench`, $N = 20 \times 4$), compare two agents with similar `pass^1`: `Agent A` (`pass^1 = 40%`, `pass@4 = 65%`, `pass^4 = 25%`, per-task pass histogram `[7, 5, 2, 1, 5]`) and `Agent B` (`pass^1 = 35%`, `pass@4 = 35%`, `pass^4 = 35%`, histogram `[13, 0, 0, 0, 7]`). Panel B also includes a third candidate (`Agent C`, `pass^1 = 38%`, histogram `[9, 2, 2, 4, 3]`) for context.
+In Experiment #1 (`tau2-bench`, $N = 20 \times 4$), we compare two agents with similar `pass^1` but different `pass^4`: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`).
 
 ![[blog/img/pass-k-exp1-survival.png]]
 
-Panel A plots the posterior reliability survival curve $C(\tau) = P(p_T \ge \tau)$ from the Beta-Binomial model. The curves **cross**:
+Panel A plots the posterior reliability survival curve $C(\tau) = P(p_t \ge \tau)$ from the Beta-Binomial model. The curves **cross**:
 
 - At low thresholds, Agent A reaches far more tasks (**69%** vs. **39%** at $\tau = 0.10$), which is why it wins `pass^1` and crushes Agent B on `pass@4`.
 - Look at Panel B to see why: **52%** of Agent A's tasks sit in the flaky interior ($\rho = 0.53$ `[0.29, 0.76]`). Agent B sits right at the sharp capability boundary ($\rho = 0.95$ `[0.81, 1.00]`, only **5%** flaky).
