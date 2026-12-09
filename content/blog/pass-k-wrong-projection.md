@@ -78,18 +78,18 @@ Watch the dashed line in Panel A too. On sharply bimodal counts like `[13, 0, 0,
 
 Experiment #1 is about choosing what to ship. Experiment #2 is about improving training.
 
-On a second `tau2-bench` comparison ($N = 20 \times 4$), compare `Agent C` (`pass^1 = 31.2%`, `pass^4 = 5.0%`, `pass@4 = 60%`, histogram `[8, 5, 2, 4, 1]`) against `Agent D` (`pass^1 = 33.8%`, `pass^4 = 25.0%`, `pass@4 = 40%`, histogram `[12, 1, 0, 2, 5]`) on the exact same 20 tasks.
+Here we compare two successive training iterations of the same model on `tau2-bench` ($N = 20 \times 4$): `v1` (`pass^1 = 31.2%`, `pass^4 = 5.0%`, `pass@4 = 60%`, histogram `[8, 5, 2, 4, 1]`) and `v2` (`pass^1 = 33.8%`, `pass^4 = 25.0%`, `pass@4 = 40%`, histogram `[12, 1, 0, 2, 5]`), evaluated on the exact same 20 tasks.
 
 ![[blog/img/pass-k-exp2-paired.png]]
 
-Look at the headline numbers: **both `pass^1` (+2.5 pp) and `pass^4` (5× higher) go up.** Panel A of the paired Logistic-Normal model agrees on aggregate reliability: as Agent D sharpens its task boundary ($\sigma_C = 1.97 \to \sigma_D = 5.50$), the share of tasks clearing $\tau = 0.90$ jumps from **5.2%** to **22.4%** ($P(D > C) = 98\%$).
+Look at the headline numbers: **both `pass^1` (+2.5 pp) and `pass^4` (5× higher) go up.** Panel A of the paired Logistic-Normal model agrees on aggregate reliability: as `v2` sharpens its task boundary ($\sigma_1 = 1.97 \to \sigma_2 = 5.50$), the share of tasks clearing $\tau = 0.90$ jumps from **5.2%** to **22.4%** ($P(\text{v2} > \text{v1}) = 98\%$).
 
-Now look at Panel B. Because the model pairs both agents on the same tasks ($R_{CD} = 0.62$ `[0.14, 0.93]`), the per-task shifts $\Delta p_t$ expose what the aggregate jump erased:
+Now look at Panel B. Pairing both iterations on the same tasks gives a task correlation of only $R_{1,2} = 0.62$ `[0.14, 0.93]`—the update did not lift capability uniformly, it reshuffled which tasks the model solves. The per-task shifts $\Delta p_t$ expose what the aggregate jump erased:
 
-- Agent D locked in several flaky tasks (`Task 12`: `1/4 → 4/4`, $\Delta p = +55\text{ pp}$; `Task 11`: `2/4 → 4/4`, $+41\text{ pp}$; `Tasks 7–9`: `3/4 → 4/4`, $+27\text{ pp}$).
+- `v2` locked in several flaky tasks (`Task 12`: `1/4 → 4/4`, $\Delta p = +55\text{ pp}$; `Task 11`: `2/4 → 4/4`, $+41\text{ pp}$; `Tasks 7–9`: `3/4 → 4/4`, $+27\text{ pp}$).
 - At the exact same time, **Task 1 collapsed from `4/4` to `0/4`** ($\Delta p = -57\text{ pp}$ `[-95, -8]`, $P(\Delta p < 0) = 99\%$), and **Task 2 dropped from `2/4` to `0/4`** ($\Delta p = -30\text{ pp}$, $P(\Delta p < 0) = 96\%$).
 
-Aggregate `pass^1` and `pass^4` both celebrated Agent D and gave zero clue where to look next. The paired posterior tells you *both* that reliability improved overall *and* which exact task just broke.
+Aggregate `pass^1` and `pass^4` both celebrated `v2` and gave zero clue where to look next. The paired posterior tells you *both* that reliability improved overall *and* which exact task just broke.
 
 ---
 
