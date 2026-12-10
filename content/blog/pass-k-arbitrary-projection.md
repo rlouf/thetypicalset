@@ -26,32 +26,35 @@ Maybe everybody knows that already, so read them as personal notes.
 
 ## The Model
 
-The modeling is as simple as it gets.
+Start from what we actually want to know.
 
-Suppose we evaluate an agent on $T$ tasks, running $n$ independent trials per task. Each task $t$ has some unknown true success probability $p_t \in [0, 1]$, and our $n$ trials are just $n$ coin flips with bias $p_t$:
+Suppose we evaluate an agent on $T$ tasks, running $n$ independent trials per task. Each task $t$ has a hidden success probability $p_t \in [0, 1]$, and we observe $c_t$ passes out of $n$. Rather than summarizing $p_1, \dots, p_T$ with an arbitrary moment, there are three things we actually want:
+
+1. **The reliability survival curve $C(\tau) = P(p_t \ge \tau)$:** what fraction of tasks clear a reliability bar $\tau$ (for example, $\tau = 0.90$ for one-shot deployment, or a lower $\tau$ if we can retry).
+2. **Average capability vs. flakiness:** how often the agent succeeds on a typical task ($\bar{p} = \mathbb{E}[p_t]$), and whether failures are smeared across the middle ($0.10 < p_t < 0.90$, which I'll call *flaky*) or separated cleanly into solved and unsolved tasks ($p_t$ near $0$ or $1$). That split is measured by the **intraclass correlation $\rho \in (0, 1)$**—the fraction of total outcome variance that lives *between* tasks rather than *within* a task ($\rho \approx 0$ means every task is equally flaky; $\rho \approx 1$ means a sharp boundary).
+3. **Per-task shifts when iterating (`v1 → v2`):** when we test two versions of a model on the *same* $T$ tasks, we want the shift $\Delta p_t = p_{2, t} - p_{1, t}$ on each task and the task-level correlation $R_{1,2}$ between `v1` and `v2`—to see whether an update lifted tasks together or broke some while fixing others.
+
+Unrolling a generative model from those quantities is straightforward. In every case, the $n$ trials on task $t$ are just $n$ coin flips with bias $p_t$:
 
 $$
 c_t \mid p_t \sim \operatorname{Binomial}(n, p_t)
 $$
 
-We ask: *what distribution did those per-task probabilities $p_t$ come from?*
-
-**For one agent at a time**, we put a [[beta_distribution|Beta prior]] on $p_t$, written in terms of two numbers that actually mean something operationally:
+**For a single agent** (Experiment #1), we need a distribution over $p_t \in [0, 1]$ controlled directly by $\bar{p}$ and $\rho$. A [[beta_distribution|Beta distribution]] gives us exactly that:
 
 $$
-p_t \sim \operatorname{Beta}\!\left(\bar{p}\kappa,\; (1 - \bar{p})\kappa\right), \qquad \rho = \frac{1}{\kappa + 1} \in (0, 1)
+p_t \sim \operatorname{Beta}\!\left(\bar{p}\kappa,\; (1 - \bar{p})\kappa\right), \qquad \kappa = \frac{1 - \rho}{\rho}
 $$
 
-- **$\bar{p}$ is average capability:** how often the agent succeeds on a typical task (what `pass^1` estimates).
-- **$\rho$ is the intraclass correlation (sharpness vs. flakiness):** the share of outcome randomness that lives *between* tasks rather than *within* a task. When $\rho$ is small, every task has roughly the same mediocre success rate i.e. the agent is flaky everywhere. As $\rho$ approaches $1$, the Beta bends into a U-shape, piling tasks near $0$ and $1$.
+Here $\kappa > 0$ is the concentration implied by $\rho$: small $\rho$ means large $\kappa$ (tasks cluster near $\bar{p}$, flaky everywhere), while $\rho \to 1$ sends $\kappa \to 0$ and bends the Beta into a U-shape piling tasks near $0$ and $1$. From the posterior over $(\bar{p}, \rho)$, both $C(\tau)$ and the flaky share $P(0.10 < p_t < 0.90)$ drop straight out of the Beta CDF with full credible intervals.
 
-**When comparing two agents $A$ and $B$ on the same $T$ tasks**, we should not throw away the pairing. Moving each task's probabilities to the log-odds scale ($\eta_{a, t} = \operatorname{logit}(p_{a, t})$), we let every task draw a correlated pair:
+**For two iterations `v1 → v2` on the same tasks** (Experiment #2), a Beta only models one agent at a time—it cannot pair two checkpoints on the same task $t$. Instead, we map each probability $p_{a, t}$ to log-odds, $\eta_{a, t} = \log\!\frac{p_{a, t}}{1 - p_{a, t}}$, and draw the pair $(\eta_{1, t}, \eta_{2, t})$ from a bivariate Normal:
 
 $$
-\boldsymbol{\eta}_t = (\eta_{A, t}, \eta_{B, t})^\top \sim \mathcal{N}(\boldsymbol{\mu}, \boldsymbol{\Sigma}), \qquad \boldsymbol{\Sigma} = \operatorname{diag}(\boldsymbol{\sigma})\,\mathbf{R}\,\operatorname{diag}(\boldsymbol{\sigma})
+(\eta_{1, t}, \eta_{2, t})^\top \sim \mathcal{N}\!\left(\begin{pmatrix}\mu_1 \\ \mu_2\end{pmatrix},\; \begin{pmatrix}\sigma_1^2 & R_{1,2}\sigma_1\sigma_2 \\ R_{1,2}\sigma_1\sigma_2 & \sigma_2^2\end{pmatrix}\right)
 $$
 
-Again, every parameter answers a concrete training question: $\mu_a$ is agent $a$'s baseline ability, $\sigma_a$ is how sharply it separates solvable from unsolvable tasks (small $\sigma_a$ = flaky middle, large $\sigma_a$ = sharp boundary), and the correlation $R_{AB}$ tells us whether Agent $B$ is solving the *same* tasks as Agent $A$ or reshuffling them. Most usefully for training, the posterior over each task's shift $\Delta p_t = p_{B, t} - p_{A, t}$ tells us which tasks got fixed—and which quietly broke.
+Each parameter maps cleanly to what we want: $\mu_1, \mu_2$ are the baseline log-odds of `v1` and `v2`; $\sigma_1, \sigma_2$ measure how sharply each checkpoint separates solvable from unsolvable tasks (small $\sigma$ = flaky middle, large $\sigma$ = sharp boundary); and $R_{1,2}$ is their correlation across tasks. Transforming back through the logistic sigmoid gives posterior draws for $C(\tau)$ and every per-task shift $\Delta p_t = p_{2, t} - p_{1, t}$.
 
 Two (real, anonymized) experiments on `tau2-bench` show what we learned from the model that we couldn’t have from `pass^k`. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
 
