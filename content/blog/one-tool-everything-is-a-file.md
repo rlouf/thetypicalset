@@ -11,7 +11,7 @@ tags:
 
 Now we have a new kind of user. An LLM lives natively in text, has [[prompt-context-is-conditioning-set|finite working RAM]], never touches a mouse, and chokes on UI chrome and schema bloat. Building an OS where the LLM is the user means re-bending the core operating-system primitives around those constraints. That is the thread running through **The Advent of Harnesses**, a seven-part engineering notebook drawn from building [`ansi`](https://github.com/rlouf/ansi) in Rust. Today we're starting with tools!
 
-*Note: this post describes [`ansi` v0.1.0](https://github.com/rlouf/ansi/tree/v0.1.0). The interface has changed since, though the harness is still built on 9P.*
+*Note: updated to match current `ansi` ([`ansi-namespace-v1`](https://github.com/rlouf/ansi/blob/main/spec/namespace-v1.md)). The diagram and terminal recordings below were captured on [v0.1.0](https://github.com/rlouf/ansi/tree/v0.1.0), before `call` became direct executable commands and child sessions moved from `/agents/` to `/sessions/`.*
 
 ---
 
@@ -70,7 +70,7 @@ If you inspect the exact HTTP request `ansi` sends to a model on any turn (`ansi
           "timeout": {
             "type": "number",
             "minimum": 1,
-            "maximum": 600.0,
+            "maximum": 86400.0,
             "description": "Seconds before the command is killed (default 120)."
           }
         },
@@ -81,21 +81,24 @@ If you inspect the exact HTTP request `ansi` sends to a model on any turn (`ansi
 ]
 ```
 
-Every session gets a persistent Bash process inside a Bubblewrap namespace inside a lightweight Linux VM. The VM has **no network interface**, **no host environment variables**, and a curated read-only `/bin` (`bash`, `git`, `rg`, `fd`, `jq`, `ast-grep`, and a small shell helper called `call` — we'll come back to this later). Your project is mounted at `/workspace` (via VirtioFS on macOS or QEMU `virtfs` on Linux).
+Every session gets a persistent Bash process inside a Bubblewrap namespace inside a lightweight Linux micro-VM (`vfkit` on Apple Silicon macOS, QEMU/KVM on Linux). The VM has **no network interface**, **no host environment variables**, and a cached read-only OCI rootfs (defaulting to a `debian:trixie-slim` image with `bash`, `git`, `rg`, `fd`, `jq`, `python3`, and build tools, or any project toolchain configured in `ansi.toml`). Your project is mounted at `/workspace` (via VirtioFS on macOS or QEMU `virtfs` on Linux), with a persistent `/cache` for build artifacts.
 
-The Linux kernel mounts `9P2000.L` natively inside the guest (`mount -t 9p`) over the host's private channel. Mounted beside `/workspace` over that channel is the session's entire universe:
+Beside `/workspace` and `/cache`, the Linux kernel mounts `9P2000.L` natively inside the guest (`mount -t 9p`) over the host's private channel, projecting the session's entire universe into `/`:
 
 ```
 /
 ├── workspace/          # Your project (read/write via VirtioFS / virtfs)
+├── cache/              # Persistent build caches (Cargo, Go, pip, npm)
 ├── help                # Prose map of the namespace for the model
-├── now                 # Host UTC clock (RFC 3339), computed on open
-├── self                # This actor's unguessable credential name (p-<uuid>)
-├── context/            # Last prepared prompt & harness pins (Part 4)
+├── now                 # Host UTC clock (RFC 3339), refreshed on open
+├── self                # This session's unguessable actor identity (p-<uuid>)
+├── context/            # Working memory, spilled outputs & compaction (Part 4)
 ├── skills/             # On-demand SKILL.md docs, read only when needed
-├── tools/              # Mounted MCP servers & host-brokered services
+├── tools/              # Granted MCP & host-brokered tools as executables
 ├── events/             # Triggering event & transactional publish/wait (Part 5)
-└── agents/             # This session (self/) and any delegated children
+├── mailbox/            # Standing event watches & pending mail (Part 5)
+├── sessions/           # This session (self/) and delegated children
+└── agents/             # Other authored agents' sessions & files (via mounts:)
 ```
 
 ![[blog/img/advent-01a-middleware-vs-plan9.png]]
@@ -119,33 +122,37 @@ MCP solved connectivity, but created a context-engineering headache:
 1. Every connected server dumps its tool schemas into the prompt upfront (although we have found ways around it).
 2. When a tool returns 250 Linear issues or 50 Gmail threads, the entire JSON blob is shoved straight into the model's conversation history, burning thousands of tokens just to extract four fields.
 
-In `ansi`, an MCP server (packaged as a small plugin YAML like `plugins/linear/plugin.yaml`) never adds a single tool to the LLM's `tools` array. Instead, the host holds the OAuth credentials, maintains the shared MCP connection, filters exposed tools by the agent's policy grants (`linear: [read]`), and projects each allowed tool as a directory under `/tools/`:
+In `ansi`, an MCP server (connected interactively with `ansi plugins add`, whether remote HTTP or local stdio, or checked into the repo as `plugins/<name>/plugin.yaml`) never adds a single tool to the LLM's `tools` array. Instead, the host holds the OAuth or API credentials, maintains the shared MCP connection, filters exposed tools by the agent's policy grants (`linear: [read]`), and projects each allowed tool under `/tools/` as an ordinary executable command (`#!/run/ansi-invoke`) beside plain-text `help` files:
 
 ```
-/tools/linear/list_issues/
-├── help               # Short prose description of the tool
-├── input.schema.json  # Draft 2020-12 JSON Schema
-└── call               # Control file: write {id, input}, read invocation path
+/tools/
+├── help                  # Invocation guide & summary of mounted tool groups
+└── linear/
+    ├── help              # Plugin description & granted tool summaries
+    ├── list_issues       # Executable stub (#!/run/ansi-invoke)
+    └── get_issue         # Executable stub (#!/run/ansi-invoke)
 ```
 
-This is directly borrowed from Plan 9's **`/net/tcp/clone` idiom**: you open a factory control file (`call`), write your request, and get back a fresh invocation directory (`/tools/linear/list_issues/<inv>/{status, result, ctl}`).
+Underneath, every executable stub is backed by a hidden 9P protocol tree (`.actions/<group>/<name>/{action.json, call}`, mounted under `/agent/.actions/` inside the VM), directly borrowed from Plan 9's **`/net/tcp/clone` idiom**: write `{key, input}` to `call`, and for async tools get back a fresh invocation directory (`.actions/<group>/<name>/<inv>/{input, status, result, ctl}`).
 
-Inside Bash, a ~240-line Bash + `jq` wrapper called `call` handles the file-descriptor boilerplate (open `SERVICE/call`, write `{id, input}`, read the invocation path, and block on `<invocation>/result`):
+When the model invokes `/tools/linear/list_issues`, the kernel executes `/run/ansi-invoke` (a small compiled Rust interpreter shared by the VM guest and leased host shells), which reads `action.json`, maps the Draft 2020-12 JSON Schema deterministically into Unix `--flags` (plus `--help`, `--describe`, `--input FILE|-`, `-o FILE`, `--key`, and `--no-wait`), writes to `call`, and blocks on `<inv>/result`:
 
 ```sh
 # Discover what is mounted (zero schemas were in the system prompt!)
-call --list
-# /tools/linear/list_issues
-# /tools/linear/get_issue
-# /tools/web/search
+cat /tools/help
+cat /tools/linear/help
 
-# Read the schema only when about to call it
-call /tools/linear/list_issues --schema
+# Read usage or the full JSON Schema only when about to call it
+/tools/linear/list_issues --help
+/tools/linear/list_issues --describe
 
 # Save a huge 250-issue payload to /tmp WITHOUT putting it in the LLM context,
 # then extract just the fields we care about with jq:
-call -o /tmp/issues.json /tools/linear/list_issues \
-  '{"fields":["id","title","status","assignee","priority","updatedAt","url"],"state":"In Progress","limit":250}'
+/tools/linear/list_issues \
+  --state "In Progress" \
+  --limit 250 \
+  --fields '["id","title","status","assignee","priority","updatedAt","url"]' \
+  -o /tmp/issues.json
 
 jq -r '.[] | select(.priority <= 2) | "\(.id)\t\(.title)"' /tmp/issues.json
 ```
@@ -154,66 +161,62 @@ Look at what happened to the context window: **250 JSON objects (~180 KB) stayed
 
 ![[blog/img/advent-01c-mcp-token-diet.mp4]]
 
-And because every invocation is a real 9P directory with an explicit idempotency `--key`, long-running calls decompose into standard async shell primitives for free:
+And because every async invocation is still a real 9P directory under `.actions/` with an explicit idempotency `--key`, long-running calls decompose into standard async shell primitives for free:
 
 ```sh
-inv=$(call --no-wait --key q1 /tools/web/search '{"query":"9P2000.L flush semantics"}')
-call status "$inv"
-call wait "$inv" -o /tmp/search.json
+inv=$(/tools/web/search --no-wait --key q1 --query "9P2000.L flush semantics")
+ansi-invoke status "$inv"
+ansi-invoke wait "$inv" -o /tmp/search.json
 ```
 
-If `call wait` is interrupted with `Ctrl-C`, it stops waiting locally without cancelling the remote work and retrying with the same `--key` and input recovers the exact same invocation instead of double-executing.
+If `ansi-invoke wait` is interrupted with `Ctrl-C`, it prints the request key and invocation path and stops waiting locally without cancelling the remote work; retrying with the same `--key` and input (or re-running `ansi-invoke wait "$inv"`) recovers the exact same invocation instead of double-executing.
 
 OpenAI's [`mcpfs`](https://github.com/openai/mcpfs) follows a similar instinct for MCP specifically, mounting servers over FUSE or `virtio-fs` as a read-only tree of files and executable tool scripts.
 
-### 2. Subagent Delegation Without a Delegation Tool (`/agents/`)
+### 2. Subagent Delegation Without a Delegation Tool (`/sessions/`)
 
-Once external APIs are just directories with `call`, `status`, and `result`, a natural question follows: **why should delegating to another agent require four new tools (`spawn_agent`, `check_agent`, `wait_agent`, `cancel_agent`) and a bespoke polling state machine?**
+Once external APIs are just 9P files with `call`, `status`, and `result`, a natural question follows: **why should delegating to another agent require four new tools (`spawn_agent`, `check_agent`, `wait_agent`, `cancel_agent`) and a bespoke polling state machine?**
 
 Plan 9 already showed how to represent live processes in a filesystem: `/proc/<pid>/{status, ctl, mem}`, where you inspected state with `cat` and stopped a process by writing to `ctl`.
 
-In `ansi`, `/agents/` is `/proc` for sessions. **A session is just a directory**, `/agents/new` is its clone file, and **waiting for an answer is literally `cat`**.
+In `ansi`, `/sessions/` is `/proc` for sessions. **A session is just a directory**, `/sessions/{spawn,send,cancel}` are executable stubs backed by the same `.actions/` protocol (with raw `/sessions/new` and `/sessions/<id>/ctl` control files underneath for frontends and direct 9P clients), and **waiting for an answer is literally `cat`**.
 
-Here is what the raw 9P protocol looks like straight from Bash to launch two parallel investigations and collect their answers:
+Here is what it looks like straight from Bash to launch two parallel investigations and collect their answers:
 
 ```sh
-# 1. Admit two child sessions by writing one JSON line each to /agents/new.
-#    Each child gets its own Bubblewrap shell and snapshot of the workspace.
-exec 3<> /agents/new
-printf '{"name":"parser","objective":"Find why escaped delimiters fail in lexer.rs"}\n' >&3
-child1=$(cat <&3)
-exec 3<&-
-
-exec 4<> /agents/new
-printf '{"name":"tests","objective":"Audit delimiter regression tests in tests/"}\n' >&4
-child2=$(cat <&4)
-exec 4<&-
+# 1. Admit two child sessions in parallel.
+#    Each child gets its own persistent Bubblewrap shell over the workspace.
+/sessions/spawn --name parser --objective "Find why escaped delimiters fail in lexer.rs"
+/sessions/spawn --name tests  --objective "Audit delimiter regression tests in tests/"
 
 # 2. Both children are now running in parallel. Inspect status anytime:
-cat "$child1/status"
-cat "$child2/status"
+cat /sessions/parser/status
+cat /sessions/tests/status
 
 # 3. Blocking until a child finishes is literally reading its answer file.
-#    The 9P server parks the read until turn 1 commits a terminal answer.
-cat "$child1/turns/1/answer"
-cat "$child2/turns/1/answer"
+#    The 9P server parks the read until turn 1 commits a terminal answer
+#    (or read /sessions/<name>/result to follow a child across multiple turns).
+cat /sessions/parser/turns/1/answer
+cat /sessions/tests/turns/1/answer
 ```
 
-Steering a child into a second turn, or cancelling it, is just writing a line to `ctl`, exactly like Plan 9's `/proc/<pid>/ctl` does:
+Steering a child into a second turn, or cancelling it, goes through the same directory (backed by the session's `ctl` file, just like Plan 9's `/proc/<pid>/ctl`):
 
 ```sh
-printf '{"op":"send","message":"Also check UTF-8 boundaries in the same loop"}\n' > "$child1/ctl"
-cat "$child1/turns/2/answer"
+/sessions/send --session parser --text "Also check UTF-8 boundaries in the same loop"
+cat /sessions/parser/turns/2/answer
 
 # Or cancel:
-printf '{"op":"cancel"}\n' > "$child2/ctl"
+/sessions/cancel --session tests
 ```
+
+(Meanwhile, `/agents/` now holds declarative Plan 9 mounts of *other authored agents'* past sessions and definition files — `/agents/<slug>/{sessions,AGENT.md,bin,hooks,skills}` — when explicitly granted via `mounts:` in frontmatter, letting a reviewer or coach agent inspect another agent's history and refine its instructions without privilege escalation.)
 
 Notice that we didn't need:
 
-* **A polling loop.** A 9P `stream` file (`turns/1/answer`) simply parks the reader until the answer commits in the journal.
-* **A separate permission layer.** Writing to `/agents/new` enforces the exact same tree limits (`jobs.max_executing: 8`), lineage rules, and slot-yielding (waiting parents release their execution slot while children run) as the CLI.
-* **Special UI plumbing.** Every child directory has the exact same shape as `agents/self/`: `status`, `config.json`, `events`, `progress`, `ctl`, `turns/N/{input,status,progress,answer}`.
+* **A polling loop.** A 9P `stream` file (`turns/1/answer` for one turn, or `result` until the child session comes to rest across multi-turn waits) simply parks the reader until the answer commits in the journal. For longer work, `/events/wait --all '[{"children": "all"}]'` parks the parent turn instead of holding a shell command open (more in Part 5).
+* **A separate permission layer.** `/sessions/spawn` (and raw `/sessions/new`) goes through the exact same runtime actor, tree limits (`jobs.max_executing: 8`), lineage rules, and deadlock protection (blocking on a child that cannot start while the caller holds a delegated slot or lock fails immediately with `EDEADLK` so the caller parks instead) as the CLI.
+* **Special UI plumbing.** Every child directory has the exact same shape as `/sessions/self/`: `status`, `config.json`, `session.json`, `events`, `progress`, `result`, `ctl`, `sessions/`, and `turns/N/{input,status,progress,answer,item.json,attempts}`.
 
 ![[blog/img/advent-01b-waiting-is-cat.mp4]]
 
@@ -227,7 +230,7 @@ Those classifiers cut down approval fatigue, but they are still probabilistic ga
 
 Plan 9's second bet, **per-process private namespaces** paired with **`factotum`-style secret isolation**, turns security from [[safety-lives-in-the-namespace|a per-command judgment call into a structural property of the filesystem]].
 
-In Plan 9, `factotum` held your passwords and keys in a separate process so applications never saw raw secrets in memory. In `ansi`, the host plays that role: the VM has no network interface and no host credentials, so the 9P socket over `vsock` is the *only* bridge out of the sandbox. OAuth tokens and API keys never enter the guest; the agent only ever sees the specific `/tools/` endpoints its policy grants. You don't need a human or a classifier to guess whether a command is trying to steal a secret or phone home when neither the secret nor the network exists in its namespace.
+In Plan 9, `factotum` held your passwords and keys in a separate process so applications never saw raw secrets in memory. In `ansi`, the host plays that role: the VM has no network interface and no host credentials, so the host-mounted 9P socket is the *only* bridge out of the sandbox. OAuth tokens and API keys never enter the guest; the agent only ever sees the specific `/tools/` endpoints its policy grants, and the project's own definition files (`agents/`, `skills/`, `events/`, `plugins/`, and `ansi.toml`) are bind-mounted read-only inside `/workspace` by default so an agent cannot grant itself new capabilities. You don't need a human or a classifier to guess whether a command is trying to steal a secret, rewrite its own policy, or phone home when neither the secret, write access, nor the network exists in its namespace.
 
 There is still one issue: when Session A and Session B share a single Linux VM for speed, how do you keep Session A from snooping on Session B's files, tools, or children?
 
@@ -239,14 +242,14 @@ Plan 9's answer is almost embarrassingly simple: **unlisted roots + unguessable 
 
 Plan 9's third idea is the one that may look most futuristic: location transparency.
 
-Think about what just happened when the agent ran `call /tools/linear/list_issues`: the Bash process sat inside an offline Linux VM with no TCP stack and no credentials, yet it talked to a remote SaaS API by reading and writing a local path. The 9P server on the host bridged the boundary transparently.
+Think about what just happened when the agent ran `/tools/linear/list_issues`: the Bash process sat inside an offline Linux VM with no TCP stack and no credentials, yet it talked to a remote SaaS API by invoking a local path backed by 9P. The 9P server on the host bridged the boundary transparently.
 
-Because `9P` is transport-agnostic, location transparency works in both directions without teaching the model a single new concept.
+Because `9P` is transport-agnostic, location transparency works in both directions without teaching the model a single new concept — the CLI (`ansi --connect`), editor ACP clients, and the Python SDK already talk to a remote `ansi runtime serve` over raw 9P without a separate application protocol.
 
 In Plan 9, `import` mounted a directory from another machine straight into your local tree (`import gpubox /dev/cuda /dev/cuda`). In a `bash`-only agent harness, that same mechanism means attaching external compute or remote resources never requires installing SDKs inside the sandbox, punching holes in the VM firewall, copying API keys, or bloating the system prompt with new tool schemas:
 
-* Need a beefy remote GPU box? Mount its `/tools/cuda/` into the session's namespace; the agent runs the same `call` command it uses for local tools.
-* Need a subagent running on a cloud microVM or CI cluster? Mount it under `/agents/`; waiting for its answer is still `cat`.
+* Need a beefy remote GPU box? Mount its `/tools/cuda/` into the session's namespace; the agent runs its commands the same way it runs local tools.
+* Need a subagent running on a cloud microVM or CI cluster? Mount it under `/sessions/`; waiting for its answer is still `cat`.
 * Need a human's local shell to borrow an agent's authenticated plugin without exporting tokens? Attach to the same 9P socket with a scoped lease.
 
 Every credential stays pinned to the host that owns each service, and the model's interface never changes: one tool (`bash`), one `/` tree. (When you combine this with content-addressed context from [[blog/git-nix-bazel-for-prompts|Part 3]], your laptop, GPU server, and cloud runners collapse into a single federated operating system. We'll unpack how far that goes in Part 7.)
@@ -258,8 +261,8 @@ Every credential stays pinned to the host that owns each service, and the model'
 9P is obviously not the solution to everything. Here's where *"one tool, everything is a file"* showed its limits in practice:
 
 1. **Filtered queries don't fit directories.** You can represent `journal/events/<id>` as a file and `journal/stream` as a tailing file, but a directory tree cannot naturally express *"give me the last 20 events for session X matching type Y."* So `ansi` kept one escape hatch: `journal/query`, a control file that accepts a JSON filter line and streams matching events back on the same open handle.
-2. **Immediate file writes vs. transactional intent.** When an event-driven agent writes a downstream event to `/events/publish`, the syscall returns `0` immediately, so it *looks* like the event fired. In reality, it only staged a proposal in memory that commits atomically if both the turn and workspace landing succeed (more on that in Part 5). Control files blur "this happened" and "this is staged to happen" unless the `help` text and `/events/pending` make it unmistakable.
-3. **Raw 9P control files are ergonomic for machines, verbose for models.** Typing `exec 3<> ...; printf ... >&3; cat <&3` repeatedly wastes tokens and invites Bash quoting mistakes. That's why thin, stateless shell wrappers like `call` (and `context` in Part 4) still earn their keep on top of the pure 9P layer.
+2. **Immediate command exits vs. transactional intent.** When an event-driven agent runs `/events/publish` (or adds a standing watch with `/mailbox/watch`), the command exits `0` immediately, so it *looks* like the effect fired. In reality, it only staged a proposal in memory that commits atomically if the turn succeeds (more on that in Part 5). Staged actions blur "this happened" and "this is staged to happen" unless the `help` text, `/events/pending`, and `/mailbox/watches` make it unmistakable.
+3. **Raw 9P control files are ergonomic for machines, verbose for models.** Typing `exec 3<> ...; printf ... >&3; cat <&3` repeatedly wastes tokens and invites Bash quoting mistakes. Early `ansi` (`v0.1.0`) patched over that with hand-written Bash wrappers (`call`, `context`); in `ansi-namespace-v1` we pushed the idea to its conclusion. Raw 9P control files stay underneath (`.actions/`, `/sessions/new`, `/sessions/<id>/ctl`) for frontends and direct 9P clients, while every model-facing action (`/tools/*`, `/sessions/*`, `/context/*`, `/events/*`, `/mailbox/*`) is projected as a generated executable stub (`#!/run/ansi-invoke`) with schema-derived flags, `--help`, and typo hints. Pure 9P is the substrate, not the syntax the model should have to type.
 4. **The RL-training trade-off (`bash` vs. native `edit`).** Frontier coding models are heavily RL-trained on structured `read`/`edit`/`grep` tool schemas, so forcing *all* file edits through `bash` (`sed`, `python3`, heredocs) trades a bit of RL-tuned edit ergonomics for zero schema bloat, universal Unix composability, and rock-solid KV cache stability. However, (1) more recent models seem to naturally use heredocs and python to edit files (2) models are extensively trained on Unix pipelines (`rg`, `jq`, `git`, `ast-grep`), so the gap is narrower than you'd expect. Thin shell helpers close most of the rest.
 
 ---
@@ -270,7 +273,7 @@ Looking back at the whole stack side-by-side, almost every "feature" of `ansi` t
 
 | Plan 9 Principle | Modern Harness Problem | What Collapsed in `ansi` |
 | :---- | :---- | :---- |
-| **Synthetic files over `9P`** | Tool/MCP bloat, giant API blobs, subagent polling and orchestration tools. | **One tool (`bash`).** `/tools/` + `jq` keeps 180 KB on disk; `/agents/` makes waiting `cat`. |
+| **Synthetic files over `9P`** | Tool/MCP bloat, giant API blobs, subagent polling and orchestration tools. | **One tool (`bash`).** Executable `/tools/` + `jq` keeps 180 KB on disk; `/sessions/` makes waiting `cat`. |
 | **Private namespaces (`factotum`)** | Per-command `[Allow / Deny]` modals, auto-approval classifiers, or `--dangerously-skip-permissions`. | Zero-network VM + host-only secrets + non-listable 9P root (`p-<uuid>` capability mount). |
 | **Location transparency (`import`)** | Brittle SDKs, sandbox firewall holes, and credential sprawl across machines. | Remote SaaS, GPU boxes, or cloud agents mount into `/` over 9P with zero new model tools. |
 
