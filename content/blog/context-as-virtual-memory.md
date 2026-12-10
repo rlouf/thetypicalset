@@ -16,24 +16,21 @@ The most common failure mode in long-running coding agents today is **compaction
 
 Anthropic's harness notes gave the resulting behavior a name: *context anxiety*. Models rush or drift because context is a shrinking, opaque resource managed *to* them rather than *with* them.
 
-The usual response is to tweak the summarizer prompt, raise the threshold, or wait for a larger context window. None of those fix the underlying data structure. Operating systems solved finite working memory sixty years ago, and they did not solve it by silently overwriting RAM in place.
+The usual response is to tweak the summarizer prompt, raise the threshold, or wait for a larger context window. None of those fix the underlying data structure: treating the active prompt as the only copy of the session's state.
 
 ---
 
-## The 1961 Detour: How Operating Systems Solved Finite RAM
+## Separate Working Memory from Storage
 
-In the early 1960s, programmers hit the exact wall coding agents hit today: fast physical memory (RAM) was small, expensive, and fixed-size, while real programs needed more working state than fit in core at once. Before virtual memory, programmers used manual overlays—shuffling chunks of code and data in and out of a flat address space and hoping they didn't clobber something still needed.
+Today's agent harnesses conflate two things that should never be the same buffer: the **working set** sent to the model on the next call, and the **durable record** of what happened in the session. Because both live in one flat `messages[]` array (`messages.push(...)`, `messages = summarize(messages)`), freeing tokens means destroying state.
 
-Starting with the Manchester Atlas in 1961, through Multics and Unix, operating systems solved this with **virtual memory**, built on four ideas:
+OS memory management offers useful vocabulary here, with one important twist. Hardware virtual memory hides paging behind a process's back so the program can pretend RAM is flat and infinite. For an LLM, hiding eviction behind the model's back is exactly what causes compaction amnesia—and swapping identical 4 KB pages isn't the same as compressing 10k tokens of dead-end exploration into a 45-token summary. An LLM actually benefits from *seeing* and steering its own working set, as long as three structural guarantees hold:
 
-1. **Separate working memory (RAM) from durable backing store (disk).** Evicting a cold page from RAM does not destroy its bytes; they stay on disk under a stable address.
-2. **An explicit page table.** Active memory is a projected view over backing store, not a flat mutable buffer.
-3. **Explicit pinning (`mlock`).** Critical pages—kernel text, active locks, invariants—can be pinned so the pager can never evict them behind your back.
-4. **Demand paging and cooperative hints (`madvise`).** A program can tell the OS which pages are cold. If it realizes ten minutes later that it needs one exact byte from an evicted page, it doesn't guess or recompute—it pages that block back in.
+1. **Working memory is a view over an immutable backing store.** Evicting or summarizing a cold block in the active prompt never destroys its bytes; the original stays on disk under a stable address.
+2. **Pinning is explicit (`mlock`).** Critical pages—system instructions, active constraints, a source file mid-edit—can be locked so neither the model nor an automatic fallback can evict them silently.
+3. **Eviction is reversible.** If the model realizes ten steps later that its summary missed one compiler line, it doesn't guess or re-run a two-minute build—it reads that exact block back by address, or reverses the compaction.
 
-Most coding agent harnesses manage context like a 1960 machine without an MMU. The prompt is one flat mutable array (`messages.push(...)`, `messages = summarize(messages)`), with no backing store, no page table, no `mlock`, and no demand page-in.
-
-This is where [Part 1](./one-tool-everything-is-a-file) and [Part 3](./git-nix-bazel-for-prompts) connect. In Part 3, every prompt became a pure, content-addressed Merkle view over an immutable journal: every system instruction, tool list, user turn, assistant step, tool output, and summary already has a stable `b3:...` content address, and every compaction is recorded as a lossless derivation edge. Put that immutable backing store behind Part 1's Plan 9 filesystem, and you get virtual memory for an LLM:
+This is where [Part 1](./one-tool-everything-is-a-file) and [Part 3](./git-nix-bazel-for-prompts) connect. In Part 3, every prompt became a pure, content-addressed Merkle view over an immutable journal: every system instruction, tool list, user turn, assistant step, tool output, and summary already has a stable `b3:...` content address, and every compaction is recorded as a lossless derivation edge. Put that immutable backing store behind Part 1's Plan 9 filesystem, and you get explicit virtual memory for an LLM:
 
 > **Mount the agent's own working prompt inside its VM at `/context/`. The immutable journal is disk; the active prompt is RAM; `/context/` is a reversible page table; and `/context/objects/<b3:...>` is demand paging.**
 
@@ -169,7 +166,7 @@ Treating context as virtual memory has four real edges:
 
 ## Takeaway
 
-Operating systems didn't solve finite RAM by silently overwriting random pages with lossy summaries. They separated working memory from backing store, put an explicit page table in between, and gave programs `mlock` and demand paging:
+Managing finite context breaks down when working memory and storage are the same mutable array. Separating the active prompt from its backing store, putting a reversible page table in between, and giving the agent explicit pinning and demand reads changes the failure mode:
 
 | Virtual Memory Concept | Modern Agent Failure | What Changed in `ansi` |
 |---|---|---|
