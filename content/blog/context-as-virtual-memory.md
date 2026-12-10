@@ -5,7 +5,7 @@ tags:
   - advent-of-harnesses
 ---
 
-*The Advent of Harnesses — **Part 4 of 7** (Dec 11) · Previous: [[blog/git-nix-bazel-for-prompts|Git, Nix and Bazel, and prompts]]*
+*The Advent of Harnesses — **Part 4 of 7** (Dec 11) · Code: [`ansi`](https://github.com/rlouf/ansi) · Previous: [[blog/git-nix-bazel-for-prompts|Git, Nix and Bazel, and prompts]]*
 
 ---
 
