@@ -123,22 +123,48 @@ summary=$(cat "$compactor_child/result")
 
 No bespoke "compactor agent" subsystem in the harness—just Unix composition over 9P.
 
+### Why Files Instead of Three More Tools?
+
+You do not need Plan 9 to adopt this architecture. Any harness can separate working memory from an immutable backing store and expose `compact`, `pin`, and `read_object` as ordinary JSON tools.
+
+What mounting it as files gives you for free is **partial demand paging**. A `read_object` tool dumps the entire 6,000-token evicted test log back into RAM. Over a filesystem, `jq` and `grep` pull the exact three failing lines out of `/context/objects/` while leaving the other 5,950 tokens on disk—and piping a worker subagent's summary straight into `/context/compact` takes two lines of shell instead of a dedicated compactor subsystem.
+
 ---
 
 ## Won't Mid-Turn Compaction Bust the KV Cache?
 
 After [Part 3](./git-nix-bazel-for-prompts), the obvious objection is KV caching: we guaranteed provable prefix stability, so won't rewriting earlier pages mid-turn invalidate Anthropic or OpenAI prompt caches and cost more?
 
-If you compact on every step, yes. That is the LLM equivalent of OS page thrashing, invalidating the prefix cache on every call.
+If you compact on every step, yes. That is the LLM equivalent of OS page thrashing, invalidating the prefix cache on every call. And because cached input reads are already discounted by 4–10× on Anthropic and OpenAI, a single uncached prefix rewrite is *not* free in dollar terms: rewriting 20k uncached tokens costs roughly as much as reading 200k cached tokens.
 
-What works instead is **checkpoint compaction**:
+What works instead is **checkpoint compaction**—optimizing for attention quality, latency, and headroom rather than churning the cache on short bursts:
 
-1. **Stay 100% cache-hot during an exploratory burst (steps 1–10).** Because Part 3's pure prompt compiler guarantees an identical `b3:` prefix on every append, steps 2–10 enjoy maximum cache hits while the agent greps, reads logs, and tests hypotheses (~30k tokens accumulated).
-2. **Compact once at the phase boundary (*root cause found → starting implementation*).** You pay **one** small prefix rewrite (~5k uncached tokens) to collapse 25k tokens of dead-end exploration into a 100-token summary plus one pinned source read.
-3. **Run the next 15 implementation steps cache-hot at ~5k tokens instead of ~35k tokens**—saving roughly 6× input tokens and eliminating context-rot distractions from dead-end hypotheses.
+1. **Stay cache-hot during an exploratory burst.** Because Part 3's pure prompt compiler guarantees an identical `b3:` prefix on every append, exploration steps enjoy 95–99% cache hits while the agent greps, reads logs, and tests hypotheses.
+2. **Compact once at a phase boundary (*root cause found → starting implementation*).** You pay **one** uncached prefix rewrite to collapse tens of thousands of tokens of dead-end exploration into a tight summary plus any pinned pages.
+3. **Cruise cache-hot through implementation on a small, clean working set**—regaining >90% cache hits on the very next step while shedding context-rot distractions and staying well below the context ceiling.
 
 ![[blog/img/advent-04b-kv-cache-cost.png]]
 *Fig 4B — Illustrative model across 25 steps: no compaction climbs linearly to 36k tokens; compacting every step thrashes the KV cache on every turn; checkpoint compaction at step 10 pays one rewrite and cruises cache-hot at ~5–8k tokens.*
+
+### What Actually Happened on Terminal-Bench
+
+To see whether models use this without being forced, we looked at a 59-task Terminal-Bench run using a frontier model where the harness had **no** automatic compaction threshold or warning—only a one-line mention of `/context/` in the system prompt and a passive per-step token meter.
+
+On 8 of the longest, most exploration-heavy tasks, the model inspected its own context and compacted on its own initiative (passing 4 of them: `uefi-bootkit`, `formal-crypto`, `cad-model`, and `retro-console-soc`). Take **`uefi-bootkit`**, a 63-step firmware reverse-engineering task where the model unpacked a 5.7 MB UEFI image, extracted 109 modules, and debugged QEMU under GDB:
+
+| Step | Context Size | Step Cache Hit | What Happened |
+|---|---:|---:|---|
+| 50 | 157,508 tok | 96.9% | Inspects `/context/status` after locating the bootkit mechanism |
+| 51 | 158,170 tok | 99.5% | Writes a ~1.2k-token summary of offsets/scripts and compacts 96 pages |
+| 52 | 20,659 tok | 0.0% | One uncached prefix rewrite—working set drops **7.7×** |
+| 53 | 21,947 tok | 93.9% | Immediately cache-hot again; finishes patching and passes in 12 steps |
+
+The same shape repeated on `formal-crypto` (66,370 tokens at 98.6% cache hit → compacted 28 pages → 7,575 tokens on step 17 → back to 95.5% cache hit while writing the solver) and `cad-model` (64,421 → 7,377 tokens).
+
+Two observations from those traces were just as instructive as the wins:
+
+* **The invariants earned their keep immediately.** In two runs (`sglang-qwen-burst` and a companion `live-database-cutover` run), the model passed an off-by-one range that split an assistant tool call from its result and hit the pair-integrity refusal. On `live-database-cutover`, rather than burning output tokens regenerating its 7.9 KB summary from scratch, the model paged its own rejected tool-call object back out of `/context/objects/`, extracted the summary string with Python, fixed the range by one index, and compacted from 77,821 down to 9,750 tokens.
+* **The model compacted, but never pinned or restored.** Across all 59 tasks, it initiated compaction 12 times and called `pin` or `restore` zero times—preferring to fold critical details into a dense checkpoint summary and keep scratch files in `/tmp`. That matches what we'd expect when no automatic fallback is firing: pinning matters most once a harness combines agent-driven checkpoints with automatic background trimming.
 
 ---
 
