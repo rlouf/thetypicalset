@@ -54,7 +54,7 @@ Every read is a file and every page-table mutation is a normal command inside Ba
 
 ### Walkthrough: Mid-Turn Self-Compaction & On-Demand Page-In
 
-Let's walk through a real compaction example (recorded live in the video below), where we caught GPT Astra compacting its own context while working on Terminal Bench.
+Let's walk through a live compaction example (recorded inside an `ansi` Linux VM in the video below).
 
 The agent has spent three `bash` calls diagnosing an escaped-quote bug, grepping `src/parser.rs`, running a noisy failing `./test.sh` trace, and reading `src/lexer.rs`, and isolated the root cause. Before applying the fix, it cleans its own working set:
 
@@ -136,13 +136,13 @@ What works instead is optimizing for attention quality, latency, and headroom ra
 2. **Compact once at a phase boundary (*root cause found → starting implementation*).** You pay **one** uncached prefix rewrite to collapse tens of thousands of tokens of dead-end exploration into a tight summary plus any pinned pages.
 3. **Cruise cache-hot through implementation on a small, clean working set**—regaining >90% cache hits on the very next step while shedding context-rot distractions and staying well below the context ceiling.
 
-Until agents are RLed to compact their own context you will probably need to leave some instructions to the model. But as the previous and the following videos show, frontier models are already pretty good at this!
+Until agents are RLed to compact their own context you will probably need to leave some instructions to the model. But as the following trace from our Terminal-Bench run (`uefi-bootkit`, steps 51 → 52 → 53) shows, frontier models are already pretty good at this!
 
 ![[blog/img/advent-04b-checkpoint-compaction-diff.mp4]]
 
-### More of what Happened on Terminal-Bench
+### What Happened on Terminal-Bench
 
-Let's go back to our 59-task Terminal-Bench run using GPT Astra. The harness only had a one-line mention of `/context/` in the system prompt and a passive per-step token meter.
+Let's look at the full 59-task Terminal-Bench run using GPT Astra. The harness only had a one-line mention of `/context/` in the system prompt and a passive per-step token meter.
 
 On 8 of the longest, most exploration-heavy tasks, the model inspected its own context and compacted on its own initiative (passing 4 of them: `uefi-bootkit`, `formal-crypto`, `cad-model`, and `retro-console-soc`). Take **`uefi-bootkit`**, a 63-step firmware reverse-engineering task where the model unpacked a 5.7 MB UEFI image, extracted 109 modules, and debugged QEMU under GDB:
 
