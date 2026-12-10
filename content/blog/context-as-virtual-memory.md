@@ -5,16 +5,15 @@ tags:
   - advent-of-harnesses
 ---
 
-*The Advent of Harnesses — **Part 4 of 7** (Dec 11)*
-*1. [Plan 9 & One Tool](./one-tool-everything-is-a-file) · 2. [Verbosity Is About Trust](./verbosity-is-about-trust) · 3. [Git, Nix, and Bazel for Prompts](./git-nix-bazel-for-prompts) · 4. **Context as Virtual Memory***
+*The Advent of Harnesses — **Part 4 of 7** (Dec 11) · Previous: [[blog/git-nix-bazel-for-prompts|Git, Nix and Bazel, and prompts]]*
 
 ---
 
-An LLM's working RAM is small, expensive, and easy to corrupt.
+An LLM's [[prompt-context-is-conditioning-set|working RAM]] is small, expensive, and easy to corrupt.
 
 A common failure mode in long-running coding agents today is compaction amnesia. Something along those lines happens: the harness crosses its token threshold forty tool calls into a refactor, runs a summarizer, overwrites the message array in place, and hands back a two-paragraph summary. Two steps later, the model re-introduces a bug that was ruled out earlier and has no way to see what was dropped or get it back.
 
-Anthropic's harness notes gave the resulting behavior a name: *context anxiety*. Models rush or drift because context is a shrinking, opaque resource managed *to* them rather than *with* them.
+[Anthropic's harness notes](https://www.anthropic.com/engineering/harness-design-long-running-apps) gave the resulting behavior a name: *context anxiety*. Models rush or drift because context is a shrinking, opaque resource managed *to* them rather than *with* them.
 
 The usual response is to tweak the summarizer prompt, raise the threshold, or wait for a larger context window. None of those fix the underlying data structure: treating the active prompt as the only copy of the session's state.
 
@@ -30,7 +29,7 @@ OS memory management offers useful vocabulary here, although the two are not qui
 2. **Pinning is explicit (`mlock`).** Critical pages like system instructions, active constraints, a source file mid-edit can be locked so neither the model nor an automatic fallback can evict them silently.
 3. **Eviction is reversible.** If the model realizes ten steps later that its summary missed one compiler line, it can read that exact block back by address, or reverse the compaction.
 
-This is where [Part 1](./one-tool-everything-is-a-file) and [Part 3](./git-nix-bazel-for-prompts) connect. In Part 3, every prompt became a pure, content-addressed view over an immutable journal: every system instruction, tool list, user turn, assistant step, tool output, and summary already has a stable content address, and every compaction is recorded as a derivation edge. Put that immutable backing store behind Part 1's Plan 9 filesystem, and you get explicit virtual memory for an LLM.
+This is where [[blog/one-tool-everything-is-a-file|Part 1]] and [[blog/git-nix-bazel-for-prompts|Part 3]] connect. In Part 3, every prompt became a pure, content-addressed view over an immutable journal: every system instruction, tool list, user turn, assistant step, tool output, and summary already has a stable content address, and every compaction is recorded as a derivation edge. Put that immutable backing store behind Part 1's Plan 9 filesystem, and you get explicit virtual memory for an LLM.
 
 You can mount the agent's own working prompt inside its VM at `/context/`. The immutable journal is disk; the active prompt is RAM; `/context/` is a reversible page table; and `/context/objects/<b3:...>` is demand paging.
 
@@ -54,7 +53,7 @@ Every read is a file and every page-table mutation is a normal command inside Ba
 
 ### Walkthrough: Mid-Turn Self-Compaction & On-Demand Page-In
 
-Let's walk through a live compaction example (recorded inside an `ansi` Linux VM in the video below).
+Let's walk through a live compaction example (recorded inside an [`ansi`](https://github.com/rlouf/ansi) Linux VM in the video below).
 
 The agent has spent three `bash` calls diagnosing an escaped-quote bug, grepping `src/parser.rs`, running a noisy failing `./test.sh` trace, and reading `src/lexer.rs`, and isolated the root cause. Before applying the fix, it cleans its own working set:
 
@@ -126,11 +125,11 @@ However, mounting it as files gives you partial demand paging. Imagine a `read_o
 
 ## Won't Mid-Turn Compaction Bust the KV Cache?
 
-After [Part 3](./git-nix-bazel-for-prompts), the obvious objection is KV caching: we guaranteed prefix stability, so won't rewriting earlier pages mid-turn invalidate Anthropic or OpenAI prompt caches and cost more?
+After [[blog/git-nix-bazel-for-prompts|Part 3]], the obvious objection is KV caching: we guaranteed [[security-boundary-is-kv-cache-boundary|prefix stability]], so won't rewriting earlier pages mid-turn invalidate Anthropic or OpenAI prompt caches and cost more?
 
 If you compact on every step, yes. That is the LLM equivalent of OS page thrashing, invalidating the prefix cache on every call. And because cached input reads are already discounted by 4–10× on Anthropic and OpenAI, a single uncached prefix rewrite is *not* free in dollar terms: rewriting 20k uncached tokens costs roughly as much as reading 200k cached tokens.
 
-This is where earlier attempts at agent-managed memory ran into trouble. [MemGPT](https://arxiv.org/abs/2310.08560) (Letta) pioneered the OS virtual-memory framing in 2023, and newer methods like [Active Context Compression](https://arxiv.org/abs/2601.07190) (*Focus*) let models fold exploration into a persistent knowledge block—but mutating a memory block near the *top* of the prompt invalidates the entire downstream KV cache on every edit (and deleting raw logs makes eviction irreversible). In production, Manus made KV-cache hit rate the primary metric with append-only prefixes and restorable filesystem pointers, and Anthropic's `clear_tool_uses` API had to add a `clear_at_least` batch threshold specifically to stop per-turn cache thrashing. Meanwhile, recent RL work like [Context-Folding](https://arxiv.org/abs/2510.11967) (`FoldGRPO`) is starting to train models directly to fold sub-trajectories on their own.
+This is where earlier attempts at agent-managed memory ran into trouble. [MemGPT](https://arxiv.org/abs/2310.08560) ([Letta](https://docs.letta.com/)) pioneered the OS virtual-memory framing in 2023, and newer methods like [Active Context Compression](https://arxiv.org/abs/2601.07190) (*Focus*) let models fold exploration into a persistent knowledge block—but mutating a memory block near the *top* of the prompt invalidates the entire downstream KV cache on every edit (and deleting raw logs makes eviction irreversible). In production, [Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus) made KV-cache hit rate the primary metric with append-only prefixes and restorable filesystem pointers, and [Anthropic's `clear_tool_uses` API](https://platform.claude.com/docs/en/build-with-claude/context-editing) had to add a `clear_at_least` batch threshold specifically to stop per-turn cache thrashing. Meanwhile, recent RL work like [Context-Folding](https://arxiv.org/abs/2510.11967) (`FoldGRPO`) is starting to train models directly to fold sub-trajectories on their own.
 
 What works instead is optimizing for attention quality, latency, and headroom rather than churning the cache on short bursts:
 
@@ -138,7 +137,7 @@ What works instead is optimizing for attention quality, latency, and headroom ra
 2. **Compact once at a phase boundary (*root cause found → starting implementation*).** You pay **one** uncached prefix rewrite to collapse tens of thousands of tokens of dead-end exploration into a tight summary plus any pinned pages.
 3. **Cruise cache-hot through implementation on a small, clean working set**—regaining >90% cache hits on the very next step while shedding context-rot distractions and staying well below the context ceiling.
 
-Until agents are RLed to compact their own context you will probably need to leave some instructions to the model. But as the following trace from our Terminal-Bench run (`uefi-bootkit`, steps 51 → 52 → 53) shows, frontier models are already pretty good at this!
+Until agents are RLed to compact their own context you will probably need to leave some instructions to the model. But as the following trace from our [Terminal-Bench](https://www.tbench.ai/) run (`uefi-bootkit`, steps 51 → 52 → 53) shows, frontier models are already pretty good at this!
 
 ![[blog/img/advent-04b-checkpoint-compaction-diff.mp4]]
 
@@ -183,9 +182,9 @@ Compaction is only scary when eviction means deletion.
 
 We've so far mostly treated context management as a summarization problem: tune the threshold, rewrite the summarizer prompt, or wait for a bigger context window. But as long as freeing tokens destroys the original bytes, every compaction is an irreversible process the model is unaware of.
 
-When we separate the working prompt from the context store the harness's job is no longer to guess what the model can afford to forget but to enforce the page-table invariants and make sure nothing paged out is ever lost. Combined with Plan 9's filesystem interface (Part 1) and a content-addressed prompt graph (Part 3), compaction stops being a black-box heuristic: agents checkpoint on their own schedule, stay KV-cache-hot between phases, and page back a single line when a summary comes up short.
+When we separate the working prompt from the context store the harness's job is no longer to guess what the model can afford to forget but to enforce the page-table invariants and make sure nothing paged out is ever lost. Combined with Plan 9's filesystem interface ([[blog/one-tool-everything-is-a-file|Part 1]]) and a content-addressed prompt graph ([[blog/git-nix-bazel-for-prompts|Part 3]]), compaction stops being a black-box heuristic: agents checkpoint on their own schedule, stay KV-cache-hot between phases, and page back a single line when a summary comes up short.
 
-In [**Part 5: An Agent Is a Session, Not a Workflow Graph**](./an-agent-is-a-session), we zoom out from one session's working memory to the runtime scheduling *all* of them: unifying interactive terminals and event-driven background daemons without a workflow DAG.
+In **Part 5: An Agent Is a Session, Not a Workflow Graph**, we zoom out from one session's working memory to the runtime [[memory-is-not-continuity|scheduling *all* of them]]: unifying interactive terminals and event-driven background daemons without a workflow DAG.
 
 ---
 
