@@ -22,51 +22,30 @@ As some of you know, I’ve done some Bayesian modeling in a previous life. Here
 
 Maybe everybody knows that already, so read them as personal notes.
 
----
-
-## The Model
-
-Start from what we actually want to know.
-
-Suppose we evaluate an agent on $T$ tasks, running $n$ independent trials per task. Each task $t$ has a hidden success probability $p_t \in [0, 1]$, and we observe $c_t$ passes out of $n$. Rather than summarizing $p_1, \dots, p_T$ with an arbitrary moment, there are three things we actually want:
-
-1. **The reliability survival curve $C(\tau) = P(p_t \ge \tau)$:** what fraction of tasks clear a reliability bar $\tau$ (for example, $\tau = 0.90$ for one-shot deployment, or a lower $\tau$ if we can retry).
-2. **Average capability vs. flakiness:** how often the agent succeeds on a typical task ($\bar{p} = \mathbb{E}[p_t]$), and whether failures are smeared across the middle ($0.10 < p_t < 0.90$, which I'll call *flaky*) or separated cleanly into solved and unsolved tasks ($p_t$ near $0$ or $1$). That split is measured by the **intraclass correlation $\rho \in (0, 1)$**—the fraction of total outcome variance that lives *between* tasks rather than *within* a task ($\rho \approx 0$ means every task is equally flaky; $\rho \approx 1$ means a sharp boundary).
-3. **Per-task shifts when iterating (`v1 → v2`):** when we test two versions of a model on the *same* $T$ tasks, we want the shift $\Delta p_t = p_{2, t} - p_{1, t}$ on each task and the task-level correlation $R_{1,2}$ between `v1` and `v2`—to see whether an update lifted tasks together or broke some while fixing others.
-
-Unrolling a generative model from those quantities is straightforward. In every case, the $n$ trials on task $t$ are just $n$ coin flips with bias $p_t$:
-
-$$
-c_t \mid p_t \sim \operatorname{Binomial}(n, p_t)
-$$
-
-**For a single agent** (Experiment #1), we need a distribution over $p_t \in [0, 1]$ controlled directly by $\bar{p}$ and $\rho$. A [[beta_distribution|Beta distribution]] gives us exactly that:
-
-$$
-p_t \sim \operatorname{Beta}\!\left(\bar{p}\kappa,\; (1 - \bar{p})\kappa\right), \qquad \kappa = \frac{1 - \rho}{\rho}
-$$
-
-Here $\kappa > 0$ is the concentration implied by $\rho$: small $\rho$ means large $\kappa$ (tasks cluster near $\bar{p}$, flaky everywhere), while $\rho \to 1$ sends $\kappa \to 0$ and bends the Beta into a U-shape piling tasks near $0$ and $1$. From the posterior over $(\bar{p}, \rho)$, both $C(\tau)$ and the flaky share $P(0.10 < p_t < 0.90)$ drop straight out of the Beta CDF with full credible intervals.
-
-**For two iterations `v1 → v2` on the same tasks** (Experiment #2), a Beta only models one agent at a time—it cannot pair two checkpoints on the same task $t$. Instead, we map each probability $p_{a, t}$ to log-odds, $\eta_{a, t} = \log\!\frac{p_{a, t}}{1 - p_{a, t}}$, and draw the pair $(\eta_{1, t}, \eta_{2, t})$ from a bivariate Normal:
-
-$$
-(\eta_{1, t}, \eta_{2, t})^\top \sim \mathcal{N}\!\left(\begin{pmatrix}\mu_1 \\ \mu_2\end{pmatrix},\; \begin{pmatrix}\sigma_1^2 & R_{1,2}\sigma_1\sigma_2 \\ R_{1,2}\sigma_1\sigma_2 & \sigma_2^2\end{pmatrix}\right)
-$$
-
-Each parameter maps cleanly to what we want: $\mu_1, \mu_2$ are the baseline log-odds of `v1` and `v2`; $\sigma_1, \sigma_2$ measure how sharply each checkpoint separates solvable from unsolvable tasks (small $\sigma$ = flaky middle, large $\sigma$ = sharp boundary); and $R_{1,2}$ is their correlation across tasks. Transforming back through the logistic sigmoid gives posterior draws for $C(\tau)$ and every per-task shift $\Delta p_t = p_{2, t} - p_{1, t}$.
-
-Two (real, anonymized) experiments on `tau2-bench` show what we learned from the model that we couldn’t have from `pass^k`. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
+Two (real, anonymized) experiments on `tau2-bench` show what we learned from modeling the trials directly that we couldn’t have from `pass^k`. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
 
 ---
 
 ## Experiment #1: Which Agent to Ship Depends on Your Loss Function
 
-In Experiment #1 (`tau2-bench`, $N = 20 \times 4$), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`).
+In Experiment #1 (`tau2-bench`, $T = 20$ tasks, $n = 4$ independent trials each), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`).
+
+A fair reaction is: *"Just ship the higher `pass^4`."* To see why that depends on your loss function, start from what we actually want to know about a single agent. Each task $t$ has a hidden success probability $p_t \in [0, 1]$, and our $n$ trials produce $c_t$ passes. Rather than collapsing those probabilities into a single moment, we want two things:
+
+1. **The reliability survival curve $C(\tau) = P(p_t \ge \tau)$:** what fraction of tasks clear a reliability bar $\tau$. Notice what $\tau$ means operationally: wanting a 90% chance of at least one pass within $K$ verified tries requires $p_t \ge 1 - 0.10^{1/K}$, so $\tau$ maps directly to a finite retry budget ($K = 1 \Rightarrow \tau = 0.90$, $K = 4 \Rightarrow \tau = 0.44$, $K = 8 \Rightarrow \tau = 0.25$).
+2. **Average capability vs. flakiness:** how often the agent succeeds on a typical task ($\bar{p} = \mathbb{E}[p_t]$), and whether failures are smeared across the middle ($0.10 < p_t < 0.90$, which I'll call *flaky*) or separated cleanly into solved and unsolved tasks ($p_t$ near $0$ or $1$). That split is measured by the **intraclass correlation $\rho \in (0, 1)$**—the fraction of total outcome variance that lives *between* tasks rather than *within* a task ($\rho \approx 0$ means every task is equally flaky; $\rho \approx 1$ means a sharp boundary).
+
+Unrolling a generative model from those quantities takes two lines. On task $t$, the $n$ trials are $n$ coin flips with bias $p_t$, and a [[beta_distribution|Beta distribution]] over $p_t \in [0, 1]$ is controlled directly by $\bar{p}$ and $\rho$:
+
+$$
+c_t \mid p_t \sim \operatorname{Binomial}(n, p_t), \qquad p_t \sim \operatorname{Beta}\!\left(\bar{p}\kappa,\; (1 - \bar{p})\kappa\right), \qquad \kappa = \frac{1 - \rho}{\rho}
+$$
+
+Here $\kappa > 0$ is the concentration implied by $\rho$: small $\rho$ means large $\kappa$ (tasks cluster near $\bar{p}$, flaky everywhere), while $\rho \to 1$ sends $\kappa \to 0$ and bends the Beta into a U-shape piling tasks near $0$ and $1$. From the posterior over $(\bar{p}, \rho)$, both $C(\tau)$ and the flaky share $P(0.10 < p_t < 0.90)$ drop straight out of the Beta CDF with full credible intervals.
 
 ![[blog/img/pass-k-exp1-survival.png]]
 
-A fair reaction is: *"Just ship the higher `pass^4`."* The problem is that neither agent is universally better. Panel A plots the posterior reliability survival curve $C(\tau) = P(p_t \ge \tau)$ from the Beta-Binomial model. Notice what $\tau$ means operationally: wanting a 90% chance of at least one pass within $K$ verified tries requires $p_t \ge 1 - 0.10^{1/K}$, so the horizontal axis maps directly to your finite retry budget (shown on the top axis: $K = 1 \Rightarrow \tau = 0.90$, $K = 4 \Rightarrow \tau = 0.44$, $K = 8 \Rightarrow \tau = 0.25$). With $n = 4$ trials we cannot tell what happens as $K \to \infty$ ($p_t = 0$ and $p_t = 0.02$ look identical), but we *can* see where the curves **cross** around $\tau \approx 0.60$:
+Fit this Beta-Binomial model to `Agent A` and `Agent B`, and neither agent is universally better. With $n = 4$ trials we cannot tell what happens as $K \to \infty$ ($p_t = 0$ and $p_t = 0.02$ look identical), but in Panel A we *can* see where their reliability curves **cross** around $\tau \approx 0.60$:
 
 - **With a verifier and a finite retry budget** (say $K = 8$ tries, $\tau = 0.25$), **Agent A is the better model**: it clears **56.4%** `[36.0%, 75.6%]` of tasks versus **37.3%** `[18.5%, 57.5%]` for Agent B ($P(A > B) = 90\%$). Blindly shipping the higher `pass^4` throws away a sizable chunk of tasks solvable within a handful of retries.
 - **With one shot and no retries** ($K = 1$, $\tau = 0.90$), **Agent B leads**: **33.5%** `[14.9%, 53.9%]` vs. **17.4%** `[2.6%, 38.0%]` ($P(B > A) = 88\%$)—though notice how wide those bands still are on 20 tasks, something a bare `35% vs. 25%` hides.
@@ -81,11 +60,21 @@ Watch the dashed line in Panel A too. On sharply bimodal counts like `[13, 0, 0,
 
 Experiment #1 is about choosing what to ship. Experiment #2 is about improving training.
 
-Here we compare two successive training iterations of the same model on `tau2-bench` ($N = 20 \times 4$): `v1` (`pass^1 = 31.2%`, `pass^4 = 5.0%`, `pass@4 = 60%`, histogram `[8, 5, 2, 4, 1]`) and `v2` (`pass^1 = 33.8%`, `pass^4 = 25.0%`, `pass@4 = 40%`, histogram `[12, 1, 0, 2, 5]`), evaluated on the exact same 20 tasks.
+Here we compare two successive training iterations of the same model on `tau2-bench` ($T = 20$ tasks, $n = 4$ trials each): `v1` (`pass^1 = 31.2%`, `pass^4 = 5.0%`, `pass@4 = 60%`, histogram `[8, 5, 2, 4, 1]`) and `v2` (`pass^1 = 33.8%`, `pass^4 = 25.0%`, `pass@4 = 40%`, histogram `[12, 1, 0, 2, 5]`), evaluated on the exact same 20 tasks. Look at the headline numbers: **both `pass^1` (+2.5 pp) and `pass^4` (5× higher) go up.**
+
+When iterating on a model, knowing the aggregate curve $C(\tau)$ isn't enough—we also want to know whether the update lifted tasks together or broke some while fixing others. That asks for two new quantities: the **per-task shift** $\Delta p_t = p_{2, t} - p_{1, t}$ on each task, and the **task-level correlation** $R_{1,2}$ between `v1` and `v2`.
+
+The Beta-Binomial model from Experiment #1 only models one agent at a time; it cannot pair two checkpoints on the same task $t$. Instead, we keep the same Binomial observation model $c_{a, t} \mid p_{a, t} \sim \operatorname{Binomial}(n, p_{a, t})$ for each iteration $a \in \{1, 2\}$, map each probability to log-odds $\eta_{a, t} = \log\!\frac{p_{a, t}}{1 - p_{a, t}}$, and draw the pair $(\eta_{1, t}, \eta_{2, t})$ from a bivariate Normal:
+
+$$
+(\eta_{1, t}, \eta_{2, t})^\top \sim \mathcal{N}\!\left(\begin{pmatrix}\mu_1 \\ \mu_2\end{pmatrix},\; \begin{pmatrix}\sigma_1^2 & R_{1,2}\sigma_1\sigma_2 \\ R_{1,2}\sigma_1\sigma_2 & \sigma_2^2\end{pmatrix}\right)
+$$
+
+Each parameter maps cleanly to what we want: $\mu_1, \mu_2$ are the baseline log-odds of `v1` and `v2`; $\sigma_1, \sigma_2$ measure how sharply each checkpoint separates solvable from unsolvable tasks (small $\sigma$ = flaky middle, large $\sigma$ = sharp boundary); and $R_{1,2}$ is their correlation across tasks. Transforming back through the logistic sigmoid gives posterior draws for $C(\tau)$ and every per-task shift $\Delta p_t = p_{2, t} - p_{1, t}$.
 
 ![[blog/img/pass-k-exp2-paired.png]]
 
-Look at the headline numbers: **both `pass^1` (+2.5 pp) and `pass^4` (5× higher) go up.** Panel A of the paired Logistic-Normal model agrees on aggregate reliability: as `v2` sharpens its task boundary ($\sigma_1 = 1.97 \to \sigma_2 = 5.50$), the share of tasks clearing $\tau = 0.90$ jumps from **5.2%** to **22.4%** ($P(\text{v2} > \text{v1}) = 98\%$).
+Panel A of this paired Logistic-Normal model agrees with the headline on aggregate reliability: as `v2` sharpens its task boundary ($\sigma_1 = 1.97 \to \sigma_2 = 5.50$), the share of tasks clearing $\tau = 0.90$ jumps from **5.2%** to **22.4%** ($P(\text{v2} > \text{v1}) = 98\%$).
 
 Now look at Panel B. Pairing both iterations on the same tasks gives a task correlation of only $R_{1,2} = 0.62$ `[0.14, 0.93]`—the update did not lift capability uniformly, it reshuffled which tasks the model solves. The per-task shifts $\Delta p_t$ expose what the aggregate jump erased:
 
