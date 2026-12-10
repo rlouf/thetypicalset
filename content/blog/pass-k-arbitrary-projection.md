@@ -1,5 +1,5 @@
 ---
-title: "pass^k Is the Wrong Projection of the Wrong Measure"
+title: "pass^k Is an Arbitrary Projection of an Incomplete Measure"
 date: 2026-12-09
 ---
 
@@ -13,8 +13,8 @@ $$
 
 That identity exposes a **double mismatch** between benchmark scoring and real deployment:
 
-1. **The wrong measure.** The distribution $\mu$ tracks a binary pass/fail bit, weighted uniformly across tasks. In production, failures are wildly asymmetric: escalating to a human costs a few dollars, while issuing an unauthorized refund or breaking a business rule can be catastrophic. Binary reward collapses both into `0`.
-2. **The wrong projection.** Even restricted to reliability, nobody ships on an arbitrary 4th moment weighted by $4\tau^3$. What I would want is the **reliability survival curve** $C(\tau) = P(p_t \ge \tau)$ (the share of tasks clearing an SLA threshold), and *ideally* the expected loss under asymmetric costs.
+1. **An incomplete measure.** The distribution $\mu$ tracks a binary pass/fail bit, weighted uniformly across tasks. In production, failures are wildly asymmetric: escalating to a human costs a few dollars, while issuing an unauthorized refund or breaking a business rule can be catastrophic. Binary reward collapses both into `0`.
+2. **An arbitrary projection.** Even restricted to reliability, nobody ships on an arbitrary 4th moment weighted by $4\tau^3$. What I would want is the **reliability survival curve** $C(\tau) = P(p_t \ge \tau)$ (the share of tasks clearing an SLA threshold), and *ideally* the expected loss under asymmetric costs.
 
 In this note, I'll stay strictly inside the benchmark's own binary pass/fail world—even without adding extra failure categories, the second mismatch alone is enough to flip shipping decisions and hide regressions during training.
 
