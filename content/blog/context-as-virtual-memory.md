@@ -106,10 +106,7 @@ jq -r '.data.message.content' /context/objects/b3:8b19... | grep -A3 "FAILED"
 /context/restore --object-id b3:c908...
 ```
 
-> **[VIDEO PLACEHOLDER — Clip 3A (`13_virtual_memory_paging`): "Virtual Memory for an LLM — Compact, Then Page Back In" (~50s, split-pane)]**
-> - **Beat 1 (Compact):** Left pane shows an agent at step 8 running `cat /context/status`, pinning `lexer.rs` with `/context/pin`, and compacting steps 1–6 with `/context/compact`; right pane live token bar visibly drops from **18.4k → 3.1k tokens** entering step 9.
-> - **Beat 2 (The page fault — proving reversibility):** At step 12, the agent realizes its summary omitted one exact compiler line number. Instead of re-running a 2-minute build or hallucinating, it runs `jq -r '.data.message.content' /context/objects/b3:8b19... | grep -A2 "error\[E0"` and pulls the exact 3 lines straight back out of cold storage.
-> - **Beat 3 (Provenance):** Quick flash of `ansi show prompts --turn 1` displaying the Prompt Merkle DAG with the compacted summary node entering step 9.
+![[blog/img/advent-04a-virtual-memory-paging.mp4]]
 
 ### Free Bonus: The Subagent-Compactor Pattern
 
@@ -143,8 +140,7 @@ What works instead is **checkpoint compaction**—optimizing for attention quali
 2. **Compact once at a phase boundary (*root cause found → starting implementation*).** You pay **one** uncached prefix rewrite to collapse tens of thousands of tokens of dead-end exploration into a tight summary plus any pinned pages.
 3. **Cruise cache-hot through implementation on a small, clean working set**—regaining >90% cache hits on the very next step while shedding context-rot distractions and staying well below the context ceiling.
 
-![[blog/img/advent-04b-kv-cache-cost.png]]
-*Fig 4B — Illustrative model across 25 steps: no compaction climbs linearly to 36k tokens; compacting every step thrashes the KV cache on every turn; checkpoint compaction at step 10 pays one rewrite and cruises cache-hot at ~5–8k tokens.*
+![[blog/img/advent-04b-checkpoint-compaction-diff.mp4]]
 
 ### What Actually Happened on Terminal-Bench
 
@@ -158,6 +154,9 @@ On 8 of the longest, most exploration-heavy tasks, the model inspected its own c
 | 51 | 158,170 tok | 99.5% | Writes a ~1.2k-token summary of offsets/scripts and compacts 96 pages |
 | 52 | 20,659 tok | 0.0% | One uncached prefix rewrite—working set drops **7.7×** |
 | 53 | 21,947 tok | 93.9% | Immediately cache-hot again; finishes patching and passes in 12 steps |
+
+![[blog/img/advent-04b-kv-cache-cost.png]]
+*Fig 4B — Real 62-step Terminal-Bench trace (`uefi-bootkit`): active context climbs cache-hot (96.9%–99.5% hit) through step 51 (158.2k tokens), pays one uncached checkpoint rewrite at step 52 (20.7k tokens, a 7.7× drop across 96 compacted pages), and snaps back to 93.9%–98.3% cached prefix through completion.*
 
 The same shape repeated on `formal-crypto` (66,370 tokens at 98.6% cache hit → compacted 28 pages → 7,575 tokens on step 17 → back to 95.5% cache hit while writing the solver) and `cad-model` (64,421 → 7,377 tokens).
 
