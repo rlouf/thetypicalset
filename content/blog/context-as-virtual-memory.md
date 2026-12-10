@@ -1,11 +1,13 @@
 ---
-title: "Context as Virtual Memory: Page Tables, Pinning, and Demand Paging for Agents"
+title: "Context as Virtual Memory"
 date: 2026-12-11
 tags:
   - advent-of-harnesses
 ---
 
-*The Advent of Harnesses — **Part 4 of 7** (Dec 11) · Code: [`ansi`](https://github.com/rlouf/ansi) · Previous: [[blog/git-nix-bazel-for-prompts|Git, Nix and Bazel, and prompts]]*
+*The Advent of Harnesses — **Part 4 of 7** (Dec 11) · Previous: [[blog/git-nix-bazel-for-prompts|Git, Nix and Bazel, and prompts]]*
+
+*Code: [`ansi`](https://github.com/rlouf/ansi)*
 
 ---
 
@@ -131,7 +133,7 @@ If you compact on every step, yes. That is the LLM equivalent of OS page thrashi
 
 This is where earlier attempts at agent-managed memory ran into trouble. [MemGPT](https://arxiv.org/abs/2310.08560) ([Letta](https://docs.letta.com/)) pioneered the OS virtual-memory framing in 2023, and newer methods like [Active Context Compression](https://arxiv.org/abs/2601.07190) (*Focus*) let models fold exploration into a persistent knowledge block—but mutating a memory block near the *top* of the prompt invalidates the entire downstream KV cache on every edit (and deleting raw logs makes eviction irreversible). In production, [Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus) made KV-cache hit rate the primary metric with append-only prefixes and restorable filesystem pointers, and [Anthropic's `clear_tool_uses` API](https://platform.claude.com/docs/en/build-with-claude/context-editing) had to add a `clear_at_least` batch threshold specifically to stop per-turn cache thrashing. Meanwhile, recent RL work like [Context-Folding](https://arxiv.org/abs/2510.11967) (`FoldGRPO`) is starting to train models directly to fold sub-trajectories on their own.
 
-What works instead is optimizing for attention quality, latency, and headroom rather than churning the cache on short bursts:
+What works instead is optimizing for attention quality, latency, and headroom:
 
 1. **Stay cache-hot during an exploratory burst.** Because Part 3's pure prompt compiler guarantees an identical `b3:` prefix on every append, exploration steps enjoy 95–99% cache hits while the agent greps, reads logs, and tests hypotheses.
 2. **Compact once at a phase boundary (*root cause found → starting implementation*).** You pay **one** uncached prefix rewrite to collapse tens of thousands of tokens of dead-end exploration into a tight summary plus any pinned pages.
