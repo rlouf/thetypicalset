@@ -3,7 +3,7 @@ title: "pass^k Is an Arbitrary Projection of an Incomplete Measure"
 date: 2026-12-09
 ---
 
-Agentic benchmarks like `tau2-bench` routinely report `pass^1` alongside `pass^4` (and `pass@4`). Side by side in a table, they read like two independent axes: capability and reliability. I have been running RL experiments lately, and I’ve always felt uncomfortable reporting these measures as a proxy for success. I have also found them not very useful to improve my training.
+Agentic benchmarks like `tau2-bench` routinely report `pass^1` alongside `pass^4`. I guess the idea is that we have to read like two independent axes: capability and reliability. I have been running RL experiments lately, and I’ve always felt uncomfortable reporting these measures as a proxy for success. I have also found them not very useful to improve my training.
 
 Mathematically, these numbers are two projections of the same object. A benchmark induces a distribution $F$ of per-task success probabilities $p_t \in [0, 1]$, and `pass^k` is its $k$-th raw moment:
 
@@ -16,23 +16,19 @@ That identity exposes a **double mismatch** between benchmark scoring and real d
 1. **An incomplete measure.** The distribution $F$ tracks a binary pass/fail bit, weighted uniformly across tasks. In production, failures are wildly asymmetric: escalating to a human costs a few dollars, while issuing an unauthorized refund or breaking a business rule can be catastrophic. Binary reward collapses both into `0`.
 2. **An arbitrary projection.** Even restricted to reliability, nobody ships on an arbitrary 4th moment weighted by $4\tau^3$. What I would want is the **reliability survival curve** $C(\tau) = P(p_t \ge \tau)$ (the share of tasks clearing an SLA threshold), and *ideally* the expected loss under asymmetric costs.
 
-In this note, I'll stay strictly inside the benchmark's own binary pass/fail world—even without adding extra failure categories, the second mismatch alone is enough to flip shipping decisions and hide regressions during training.
-
 As some of you know, I’ve done some Bayesian modeling in a previous life. Here we go again. It turns out we can fit one small model to trial outcomes and read off these deployment decisions, and get useful debugging leads (and remember: [[ranking-is-a-posterior|a ranking is a posterior]], not a sorted list).
 
 Maybe everybody knows that already, so read them as personal notes.
 
-Two (real, anonymized) experiments on `tau2-bench` show what we learned from modeling the trials directly that we couldn’t have from `pass^k`. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
+Two (real, anonymized) experiments on `tau2-bench` show what we learned from modeling the trials directly that we couldn’t have from `pass^k`. This could have flipped shipping decisions, and identified regressions during training. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
 
 ---
 
 ## Experiment #1: Which Agent to Ship Depends on Your Loss Function
 
-In Experiment #1 (`tau2-bench`, $T = 20$ tasks, $n = 4$ independent trials each), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`).
+In Experiment #1 (`tau2-bench`, $T = 20$ tasks, $n = 4$ independent trials each), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`). A fair reaction is: *"Just ship the higher `pass^4`."* Not that simple, unfortunately. Forget about what you’ve been doing, and think about what we actually want to know about a single agent. Each task $t$ has a hidden success probability $p_t \in [0, 1]$, and our $n$ trials produce $c_t$ passes. Rather than collapsing those probabilities into a single moment, we want two things:
 
-A fair reaction is: *"Just ship the higher `pass^4`."* To see why that depends on your loss function, start from what we actually want to know about a single agent. Each task $t$ has a hidden success probability $p_t \in [0, 1]$, and our $n$ trials produce $c_t$ passes. Rather than collapsing those probabilities into a single moment, we want two things:
-
-1. **The reliability survival curve $C(\tau) = P(p_t \ge \tau)$:** what fraction of tasks clear a reliability bar $\tau$. Notice what $\tau$ means operationally: wanting a 90% chance of at least one pass within $K$ verified tries requires $p_t \ge 1 - 0.10^{1/K}$, so $\tau$ maps directly to a finite retry budget ($K = 1 \Rightarrow \tau = 0.90$, $K = 4 \Rightarrow \tau = 0.44$, $K = 8 \Rightarrow \tau = 0.25$).
+1. **The probability of a task passing within $K$ tries.** This is directly related to the reliability survival curve $C(\tau) = P(p_t \ge \tau)$: what fraction of tasks clear a reliability bar $\tau$. $\tau$ maps directly to the retry budget $K$: wanting an $x\%$ chance of at least one pass within $K$ verified tries requires $p_t \ge 1 - (1 - x/100)^{1/K}$ (so for 90%, $K = 1 \Rightarrow \tau = 0.90$, $K = 4 \Rightarrow \tau = 0.44$, $K = 8 \Rightarrow \tau = 0.25$).
 2. **Average capability vs. flakiness:** how often the agent succeeds on a typical task ($\bar{p} = \mathbb{E}[p_t]$), and whether failures are smeared across the middle ($0.10 < p_t < 0.90$, which I'll call *flaky*) or separated cleanly into solved and unsolved tasks ($p_t$ near $0$ or $1$). That split is measured by the **intraclass correlation $\rho \in (0, 1)$**—the fraction of total outcome variance that lives *between* tasks rather than *within* a task ($\rho \approx 0$ means every task is equally flaky; $\rho \approx 1$ means a sharp boundary).
 
 Unrolling a generative model from those quantities takes two lines. On task $t$, the $n$ trials are $n$ coin flips with bias $p_t$. We map $p_t$ to log-odds $\eta_t = \operatorname{logit}(p_t) = \log\!\frac{p_t}{1 - p_t}$ and draw $\eta_t$ from a Normal:
