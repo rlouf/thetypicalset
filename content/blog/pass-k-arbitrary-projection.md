@@ -28,15 +28,21 @@ Two (real, anonymized) experiments on `tau2-bench` show what we learned from mod
 
 In Experiment #1 (`tau2-bench`, $T = 20$ tasks, $n = 4$ independent trials each), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`). A fair reaction is: *"Just ship the higher `pass^4`."* Not that simple, unfortunately.
 
-Each task $t$ has a hidden success probability $p_t \in [0, 1]$, and our $n$ trials produce $c_t$ passes. What do we actually want to know about a single agent? A few things:
+What do we actually want to know about a single agent? A few things:
 
-1. **The share of tasks that clear a reliability bar.** `pass^k` and `pass@K` average across tasks—blurring "half the tasks work reliably" with "every task is a coin flip." What you actually want is the **reliability survival curve** $C(\tau) = P(p_t \ge \tau)$: what fraction of tasks meet a target success rate $\tau$. That bar maps directly to a retry budget $K$: requiring at least an $x\%$ chance of passing within $K$ verified tries means $p_t \ge 1 - (1 - x/100)^{1/K}$ (for 90%, $K = 1 \Rightarrow \tau = 0.90$, $K = 4 \Rightarrow \tau = 0.44$, $K = 8 \Rightarrow \tau = 0.25$).
-2. **Average capability vs. flakiness:** how often the agent succeeds on a typical task ($\bar{p} = \mathbb{E}[p_t]$), and whether failures are smeared across the middle ($0.10 < p_t < 0.90$, which I'll call *flaky*) or separated cleanly into solved and unsolved tasks ($p_t$ near $0$ or $1$). That split is measured by the **intraclass correlation $\rho \in (0, 1)$**—the fraction of total outcome variance that lives *between* tasks rather than *within* a task ($\rho \approx 0$ means every task is equally flaky; $\rho \approx 1$ means a sharp boundary).
+1. **The share of tasks that clear a reliability bar.** `pass^k` and `pass@K` average across tasks. Impossible to distinguish “half the tasks work reliably” with “every task is a coin flip.” What you actually want is the **reliability survival curve** $C(\tau) = P(p_t \ge \tau)$: what fraction of tasks meet a target success rate $\tau$. That bar maps directly to a retry budget $K$: requiring at least an $x\%$ chance of passing within $K$ verified tries means $p_t \ge 1 - (1 - x/100)^{1/K}$ (for 90%, $K = 1 \Rightarrow \tau = 0.90$, $K = 4 \Rightarrow \tau = 0.44$, $K = 8 \Rightarrow \tau = 0.25$).
+2. **Average capability vs. flakiness:** how often the agent succeeds on a typical task ($\bar{p} = \mathbb{E}[p_t]$), and whether failures are smeared across the middle ($0.10 < p_t < 0.90$, which I'll call *flaky*) or separated cleanly into solved and unsolved tasks ($p_t$ near $0$ or $1$). That split is measured by the **intraclass correlation $\rho \in (0, 1)$**: the fraction of total outcome variance that lives *between* tasks rather than *within* a task ($\rho \approx 0$ means every task is equally flaky; $\rho \approx 1$ means a sharp boundary).
 
-Unrolling a generative model from those quantities takes two lines. On task $t$, the $n$ trials are $n$ coin flips with bias $p_t$. We map $p_t$ to log-odds $\eta_t = \operatorname{logit}(p_t) = \log\!\frac{p_t}{1 - p_t}$ and draw $\eta_t$ from a Normal:
+Here, we have $n$ trials that produce $c_t$ passes for each task $t$. We call $p_t \in [0, 1]$ the success probability of each task.
+
+We can get these quantities by modelling the results. On task $t$, the $n$ trials are $n$ coin flips with bias $p_t$. We map $p_t$ to log-odds $\eta_t = \operatorname{logit}(p_t) = \log\!\frac{p_t}{1 - p_t}$ and draw $\eta_t$ from a Normal:
 
 $$
-c_t \mid p_t \sim \operatorname{Binomial}(n, p_t), \qquad \eta_t \sim \mathcal{N}(\mu, \sigma^2)
+\begin{aligned}
+c_t \mid p_t &\sim \operatorname{Binomial}(n, p_t) \\
+p_t &= \operatorname{invlogit}(\eta_t) \\
+\eta_t &\sim \mathcal{N}(\mu, \sigma^2)
+\end{aligned}
 $$
 
 Both parameters map directly to the geometry we care about: $\mu$ sets the baseline log-odds of success, and $\sigma$ controls whether tasks cluster in the flaky middle (small $\sigma$) or split into a sharp bimodal boundary hugging `0` and `1` (large $\sigma$, bimodal once $\sigma > \sqrt{2}$). Even better, the reliability survival curve drops out in closed form—where $\Phi$ is the standard Normal CDF:
