@@ -41,11 +41,15 @@ $$
 \begin{aligned}
 c_t \mid p_t &\sim \operatorname{Binomial}(n, p_t) \\
 p_t &= \operatorname{invlogit}(\eta_t) \\
-\eta_t &\sim \mathcal{N}(\mu, \sigma^2)
+\eta_t &\sim \mathcal{N}(\mu, \sigma^2) \\
+\mu &= z_0 \sigma, \qquad z_0 \sim \mathcal{N}(0, 1) \\
+\sigma &= \sqrt{\frac{\pi^2}{3}\,\frac{\rho_{\text{lat}}}{1 - \rho_{\text{lat}}}}, \qquad \rho_{\text{lat}} \sim \operatorname{Uniform}(0, 1)
 \end{aligned}
 $$
 
-Both parameters map directly to the geometry we care about: $\mu$ sets the baseline log-odds of success, and $\sigma$ controls whether tasks cluster in the flaky middle (small $\sigma$) or split into a sharp bimodal boundary hugging `0` and `1` (large $\sigma$, bimodal once $\sigma > \sqrt{2}$). Even better, the reliability survival curve drops out in closed form—where $\Phi$ is the standard Normal CDF:
+Both $\mu$ and $\sigma$ map directly to the geometry we care about: $\mu$ sets the baseline log-odds of success, and $\sigma$ controls whether tasks cluster in the flaky middle (small $\sigma$) or split into a sharp bimodal boundary hugging `0` and `1` (large $\sigma$, bimodal once $\sigma > \sqrt{2}$). Putting the priors on $(z_0, \rho_{\text{lat}})$ instead of directly on $(\mu, \sigma)$ avoids a subtle trap on sharply separated benchmarks: $z_0 = \mu / \sigma \sim \mathcal{N}(0, 1)$ puts an exact $\operatorname{Uniform}(0, 1)$ prior on the share of tasks above 50% (so a large $\sigma$ doesn't drag the baseline toward 50%), and $\rho_{\text{lat}} = \frac{\sigma^2}{\sigma^2 + \pi^2/3} \sim \operatorname{Uniform}(0, 1)$ puts a flat prior on the logistic-scale intraclass correlation (so a naive `HalfNormal` doesn't cap $\sigma$ and invent fake flakiness).
+
+Even better, the reliability survival curve drops out in closed form—where $\Phi$ is the standard Normal CDF:
 
 $$
 C(\tau) = P(p_t \ge \tau) = \Phi\!\left(\frac{\mu - \operatorname{logit}(\tau)}{\sigma}\right)
@@ -74,13 +78,18 @@ Here we compare two successive training iterations of the same model on `tau2-be
 
 When iterating on a model, knowing the aggregate curve $C(\tau)$ isn't enough—we also want to know whether the update lifted tasks together or broke some while fixing others. That asks for two new quantities: the **per-task shift** $\Delta p_t = p_{2, t} - p_{1, t}$ on each task, and the **task-level correlation** $R_{1,2}$ between `v1` and `v2`.
 
-Because our model already lives on unconstrained log-odds, pairing two iterations on the same $T$ tasks does not require a new model family—we simply extend the 1D Normal from Experiment #1 to a 2D Normal sharing one task-level correlation $R_{1,2}$, with the same Binomial observation model $c_{a, t} \mid p_{a, t} \sim \operatorname{Binomial}(n, p_{a, t})$ for each version $a \in \{1, 2\}$:
+Because our model already lives on unconstrained log-odds, pairing two iterations on the same $T$ tasks does not require a new model family—we simply extend the 1D Normal from Experiment #1 to a 2D Normal sharing one task-level correlation $R_{1,2}$ for each version $a \in \{1, 2\}$:
 
 $$
-(\eta_{1, t}, \eta_{2, t})^\top \sim \mathcal{N}\!\left(\begin{pmatrix}\mu_1 \\ \mu_2\end{pmatrix},\; \begin{pmatrix}\sigma_1^2 & R_{1,2}\sigma_1\sigma_2 \\ R_{1,2}\sigma_1\sigma_2 & \sigma_2^2\end{pmatrix}\right)
+\begin{aligned}
+c_{a, t} \mid p_{a, t} &\sim \operatorname{Binomial}(n, p_{a, t}) \\
+p_{a, t} &= \operatorname{invlogit}(\eta_{a, t}) \\
+(\eta_{1, t}, \eta_{2, t})^\top &\sim \mathcal{N}\!\left(\begin{pmatrix}\mu_1 \\ \mu_2\end{pmatrix},\; \begin{pmatrix}\sigma_1^2 & R_{1,2}\sigma_1\sigma_2 \\ R_{1,2}\sigma_1\sigma_2 & \sigma_2^2\end{pmatrix}\right) \\
+R &\sim \operatorname{LKJ}(1.5)
+\end{aligned}
 $$
 
-Each marginal $(\mu_1, \sigma_1)$ and $(\mu_2, \sigma_2)$ is the exact same single-agent model as Experiment #1; $R_{1,2}$ is the only new piece, measuring whether `v1` and `v2` succeed on the same tasks. Transforming back through the logistic sigmoid gives posterior draws for $C(\tau)$ and every per-task shift $\Delta p_t = p_{2, t} - p_{1, t}$.
+Each marginal $(\mu_1, \sigma_1)$ and $(\mu_2, \sigma_2)$ uses the exact same $(z_0, \rho_{\text{lat}})$ priors as Experiment #1; $R_{1,2}$ is the only new piece, measuring whether `v1` and `v2` succeed on the same tasks. Transforming back through `invlogit` gives posterior draws for $C(\tau)$ and every per-task shift $\Delta p_t = p_{2, t} - p_{1, t}$.
 
 ![[blog/img/pass-k-exp2-paired.png]]
 
