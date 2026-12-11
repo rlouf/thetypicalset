@@ -20,13 +20,13 @@ As some of you know, I’ve done some Bayesian modeling in a previous life. Here
 
 Maybe everybody knows that already, so read them as personal notes.
 
-Two (real, anonymized) experiments on `tau2-bench` show what we learned from modeling the trials directly that we couldn’t have from `pass^k`. This could have flipped shipping decisions, and identified regressions during training. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
+One (real, anonymized) experiment on `tau2-bench` shows what we learned from modeling the trials directly that we couldn’t have from `pass^k`: which agent to ship, and which checkpoint still has signal left for RL. Don’t mind the small scores, I’m GPU poor and can’t run gigantic models.
 
 ---
 
-## Experiment #1: Which Agent to Ship Depends on Your Loss Function
+## Which Agent to Ship Depends on Your Loss Function
 
-In Experiment #1 (`tau2-bench`, $T = 20$ tasks, $n = 4$ independent trials each), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`). A fair reaction is: *"Just ship the higher `pass^4`."* Not that simple, unfortunately.
+In this experiment (`tau2-bench`, $T = 20$ tasks, $n = 4$ independent trials each), we compare two agents where `pass^1` and `pass^4` disagree: `Agent A` (`pass^1 = 40%`, `pass^4 = 25%`) and `Agent B` (`pass^1 = 35%`, `pass^4 = 35%`). A fair reaction is: *"Just ship the higher `pass^4`."* Not that simple, unfortunately.
 
 What do we actually want to know about a single agent? A few things:
 
@@ -49,13 +49,13 @@ $$
 
 Both $\mu$ and $\sigma$ map directly to the geometry we care about: $\mu$ sets the baseline log-odds of success, and $\sigma$ controls whether tasks cluster in the flaky middle (small $\sigma$) or split into a sharp bimodal boundary hugging `0` and `1` (large $\sigma$, bimodal once $\sigma > \sqrt{2}$). Putting the priors on $(z_0, \rho_{\text{lat}})$ instead of directly on $(\mu, \sigma)$ avoids a subtle trap on sharply separated benchmarks: $z_0 = \mu / \sigma \sim \mathcal{N}(0, 1)$ puts an exact $\operatorname{Uniform}(0, 1)$ prior on the share of tasks above 50% (so a large $\sigma$ doesn't drag the baseline toward 50%), and $\rho_{\text{lat}} = \frac{\sigma^2}{\sigma^2 + \pi^2/3} \sim \operatorname{Uniform}(0, 1)$ puts a flat prior on the logistic-scale intraclass correlation (so a naive `HalfNormal` doesn't cap $\sigma$ and invent fake flakiness).
 
-Even better, the reliability survival curve drops out in closed form—where $\Phi$ is the standard Normal CDF:
+The reliability survival curve drops out in closed form:
 
 $$
 C(\tau) = P(p_t \ge \tau) = \Phi\!\left(\frac{\mu - \operatorname{logit}(\tau)}{\sigma}\right)
 $$
 
-From the posterior over $(\mu, \sigma)$, we read off $C(\tau)$ with full credible intervals, the flaky share $C(0.10) - C(0.90)$, the mean pass rate $\bar{p}$, and the intraclass correlation $\rho$.
+where $\Phi$ is the standard Normal CDF. From the posterior over $(\mu, \sigma)$, we read off $C(\tau)$ with full credible intervals, the flaky share $C(0.10) - C(0.90)$, the mean pass rate $\bar{p}$, and the intraclass correlation $\rho$.
 
 ![[blog/img/pass-k-exp1-survival.png]]
 
@@ -67,40 +67,6 @@ Fit this Logistic-Normal model to `Agent A` and `Agent B`, and neither agent is 
 Panel B also separates **which checkpoint to ship** from **which checkpoint to keep training with on-policy RL**. Under GRPO-style RL, `0/4` and `4/4` tasks produce zero advantage—learning signal lives on mixed-outcome tasks ($0 < p_t < 1$). Agent B ($\rho = 0.90$ `[0.72, 0.99]`, 10% flaky, 0/20 mixed tasks) has collapsed to a sharp boundary: stronger for one-shot deployment, but almost no on-policy RL gradient left (moving it takes new data, SFT, or stronger exploration). Agent A ($\rho = 0.50$ `[0.28, 0.72]`, 55% flaky, 8/20 mixed tasks) is worse unattended today, yet still carries live learning signal across half the benchmark.
 
 Watch the dashed line in Panel A too. On sharply bimodal counts like `[13, 0, 0, 0, 7]` (or `[13, 0, 0, 1, 6]`), it is tempting to fit a **Zero-Inflated Beta-Binomial** by marginal MLE to separate "unsolvable" from "in-scope" tasks. Don't: whenever positive counts lack overdispersion relative to a [[binomial_distribution|Binomial]], MLE pushes concentration to infinity—collapsing the survival curve into a vertical cliff at `100%` reliability with zero uncertainty. A plain two-parameter Logistic-Normal fit by full Bayes handles sharp bimodality naturally and keeps intervals honest.
-
----
-
-## Experiment #2: Both `pass^1` and `pass^4` Go Up—and Hide a `4/4 → 0/4` Regression
-
-Experiment #1 is about choosing what to ship. Experiment #2 is about improving training.
-
-Here we compare two successive training iterations of the same model on `tau2-bench` ($T = 20$ tasks, $n = 4$ trials each): `v1` (`pass^1 = 31.2%`, `pass^4 = 5.0%`, `pass@4 = 60%`, histogram `[8, 5, 2, 4, 1]`) and `v2` (`pass^1 = 33.8%`, `pass^4 = 25.0%`, `pass@4 = 40%`, histogram `[12, 1, 0, 2, 5]`), evaluated on the exact same 20 tasks. Look at the headline numbers: **both `pass^1` (+2.5 pp) and `pass^4` (5× higher) go up.**
-
-When iterating on a model, knowing the aggregate curve $C(\tau)$ isn't enough—we also want to know whether the update lifted tasks together or broke some while fixing others. That asks for two new quantities: the **per-task shift** $\Delta p_t = p_{2, t} - p_{1, t}$ on each task, and the **task-level correlation** $R_{1,2}$ between `v1` and `v2`.
-
-Because our model already lives on unconstrained log-odds, pairing two iterations on the same $T$ tasks does not require a new model family—we simply extend the 1D Normal from Experiment #1 to a 2D Normal sharing one task-level correlation $R_{1,2}$ for each version $a \in \{1, 2\}$:
-
-$$
-\begin{aligned}
-c_{a, t} \mid p_{a, t} &\sim \operatorname{Binomial}(n, p_{a, t}) \\
-p_{a, t} &= \operatorname{invlogit}(\eta_{a, t}) \\
-(\eta_{1, t}, \eta_{2, t})^\top &\sim \mathcal{N}\!\left(\begin{pmatrix}\mu_1 \\ \mu_2\end{pmatrix},\; \begin{pmatrix}\sigma_1^2 & R_{1,2}\sigma_1\sigma_2 \\ R_{1,2}\sigma_1\sigma_2 & \sigma_2^2\end{pmatrix}\right) \\
-R &\sim \operatorname{LKJ}(1.5)
-\end{aligned}
-$$
-
-Each marginal $(\mu_1, \sigma_1)$ and $(\mu_2, \sigma_2)$ uses the exact same $(z_0, \rho_{\text{lat}})$ priors as Experiment #1; $R_{1,2}$ is the only new piece, measuring whether `v1` and `v2` succeed on the same tasks. Transforming back through `invlogit` gives posterior draws for $C(\tau)$ and every per-task shift $\Delta p_t = p_{2, t} - p_{1, t}$.
-
-![[blog/img/pass-k-exp2-paired.png]]
-
-Panel A agrees with the headline on aggregate reliability: as `v2` sharpens its task boundary ($\sigma_1 = 1.66 \to \sigma_2 = 6.16$), the share of tasks clearing $\tau = 0.90$ jumps from **3.5%** to **21.5%** ($P(\text{v2} > \text{v1}) = 99\%$).
-
-Now look at Panel B. Pairing both iterations on the same tasks gives a task correlation of only $R_{1,2} = 0.63$ `[0.12, 0.94]`—the update did not lift capability uniformly, it reshuffled which tasks the model solves. The per-task shifts $\Delta p_t$ expose what the aggregate jump erased:
-
-- `v2` locked in several flaky tasks (`Task 12`: `1/4 → 4/4`, $\Delta p = +55\text{ pp}$; `Task 11`: `2/4 → 4/4`, $+42\text{ pp}$; `Tasks 7–9`: `3/4 → 4/4`, $+29\text{ pp}$).
-- At the exact same time, **Task 1 collapsed from `4/4` to `0/4`** ($\Delta p = -56\text{ pp}$ `[-94, -9]`, $P(\Delta p < 0) = 99\%$), and **Task 2 dropped from `2/4` to `0/4`** ($\Delta p = -31\text{ pp}$, $P(\Delta p < 0) = 97\%$).
-
-Aggregate `pass^1` and `pass^4` both celebrated `v2` and gave zero clue where to look next. The paired posterior tells you *both* that reliability improved overall *and* which exact task just broke.
 
 ---
 
